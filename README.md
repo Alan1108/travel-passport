@@ -1,6 +1,6 @@
 # Travel Passport
 
-![Travel Passport: cover, holder page, visas and countries](design/banner.jpg)
+![Travel Passport: cover, holder page, visas and countries](design/banner.png)
 
 A passport you keep for your trips. Open the book, stamp the places you have
 been, and watch them light up on a globe.
