@@ -53,7 +53,7 @@ class VisaPage extends StatelessWidget {
       child: Stack(children: [
         // Faint vertical watermark on the right edge.
         Positioned(
-          right: -14,
+          right: 0,
           top: 16,
           child: RotatedBox(
             quarterTurns: 1,

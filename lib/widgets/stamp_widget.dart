@@ -104,8 +104,8 @@ class _StampWidgetState extends State<StampWidget> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
-    if (widget.animate && !StampWidget._seen.contains(widget.trip.id)) {
-      StampWidget._seen.add(widget.trip.id);
+    // Plays every time the stamp appears live (each time its page is reached).
+    if (widget.animate) {
       _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 620))
         ..forward();
     }
@@ -433,28 +433,36 @@ class StampPainter extends CustomPainter {
     final r = Rect.fromCenter(center: Offset(s / 2, s / 2), width: w, height: h);
     canvas.drawRRect(
         RRect.fromRectAndRadius(r.deflate(1 * k), Radius.circular(4 * k)), _stroke(2 * k));
-    final blockW = 46 * k, blockH = h - 12 * k;
-    final bh = min(blockH, blockW * 0.72);
-    final block = Rect.fromLTWH(r.left + 6 * k, r.center.dy - bh / 2, blockW, bh);
+    final blockW = 53 * k, blockH = h - 12 * k;
+    final bh = min(blockH, blockW * 0.68);
+    // Text first, so the flag + text group can be centred in the card.
+    final avail = r.width - 14 * k - blockW - 9 * k;
+    final title = _disp(_title, 20 * k, maxW: avail);
+    final c1 = _hasCity ? _place.toUpperCase() : '';
+    final lines = [
+      title,
+      if (c1.isNotEmpty) _mono(c1, 9 * k, maxW: avail),
+      _mono(labels.dateLong, 9 * k, maxW: avail),
+    ];
+    final textW = lines.fold<double>(0, (a, t) => max(a, t.width));
+    final groupW = blockW + 9 * k + textW;
+    final left = r.center.dx - groupW / 2;
+    final block = Rect.fromLTWH(left, r.center.dy - bh / 2, blockW, bh);
     // Flag glyph cropped into the block (the emoji is wider than tall).
     canvas.save();
     canvas.clipRect(block);
-    final fs = blockW * 1.02;
+    final fs = blockW * 1.07;
     final tp = TextPainter(
       text: TextSpan(text: _flagEmoji(trip.countryCode!), style: TextStyle(fontSize: fs, height: 1)),
       textDirection: ui.TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, Offset(block.center.dx - tp.width / 2, block.center.dy - tp.height / 2));
+    // The emoji glyph sits high in its text box: nudge it down to the block centre.
+    tp.paint(
+        canvas,
+        Offset(block.center.dx - tp.width / 2,
+            block.center.dy - tp.height / 2 + blockW * 0.063));
     canvas.restore();
-    canvas.drawRect(block, _stroke(1 * k));
-    final x0 = block.right + 9 * k, x1 = r.right - 7 * k;
-    final title = _disp(_title, 20 * k, maxW: x1 - x0);
-    final c1 = _hasCity ? _place.toUpperCase() : '';
-    final lines = [
-      title,
-      if (c1.isNotEmpty) _mono(c1, 9 * k, maxW: x1 - x0),
-      _mono(labels.dateLong, 9 * k, maxW: x1 - x0),
-    ];
+    final x0 = block.right + 9 * k;
     var total = lines.fold<double>(0, (a, t) => a + t.height) + 3 * k * (lines.length - 1);
     final star = trip.rating > 0 ? 9 * k : 0.0;
     total += star == 0 ? 0 : star + 3 * k;

@@ -124,7 +124,7 @@ const _aspect = 0.72;
 class _OpenBookState extends State<OpenBook> with TickerProviderStateMixin {
   late final AnimationController _open = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
+    duration: const Duration(milliseconds: 1800),
   );
   late final AnimationController _turnC = AnimationController(
     vsync: this,
@@ -662,7 +662,7 @@ class _OpenBookState extends State<OpenBook> with TickerProviderStateMixin {
             AnimatedBuilder(
               animation: _open,
               builder: (_, _) {
-                final o = Curves.easeInOutCubic.transform(_open.value);
+                final o = Curves.easeInOutSine.transform(_open.value);
                 if (o >= 1) return const SizedBox.shrink();
                 final angle = o * math.pi;
                 final backSide = angle > math.pi / 2;
@@ -745,7 +745,7 @@ class _OpenBookState extends State<OpenBook> with TickerProviderStateMixin {
             animation: _open,
             child: group,
             builder: (_, child) {
-              final o = Curves.easeInOutCubic.transform(_open.value);
+              final o = Curves.easeInOutSine.transform(_open.value);
               final shift = g.land ? -(g.w / 2) * (1 - o) : 0.0;
               return Transform.translate(
                 offset: Offset(shift, 0),
@@ -774,8 +774,8 @@ class _OpenBookState extends State<OpenBook> with TickerProviderStateMixin {
   }
 
   double _leftFade() {
-    final o = Curves.easeInOutCubic.transform(_open.value);
-    return ((o - 0.72) / 0.28).clamp(0.0, 1.0);
+    final o = Curves.easeInOutSine.transform(_open.value);
+    return ((o - 0.55) / 0.45).clamp(0.0, 1.0);
   }
 
   Widget _stage(_Geo g) {
@@ -949,7 +949,7 @@ class _BlockPainter extends CustomPainter {
   /// left page (plain cream, or the endpaper before the first page) shows to the
   /// left of the spine seam, with the soft gutter shadow, like the landscape spread.
   void _leftPageSlice(Canvas canvas) {
-    final o = ((Curves.easeInOutCubic.transform(openAnim.value) - 0.72) / 0.28)
+    final o = ((Curves.easeInOutSine.transform(openAnim.value) - 0.55) / 0.45)
         .clamp(0.0, 1.0);
     if (o <= 0) return;
     final page = geo.rightPage;
@@ -964,6 +964,29 @@ class _BlockPainter extends CustomPainter {
         ..color = (atStart ? const Color(0xFFE4D7B6) : AppColors.paperCream)
             .withValues(alpha: o),
     );
+    // Endpaper cross-hatch stays on the left page once the book is open
+    // (it used to vanish when the cover finished swinging).
+    canvas.save();
+    canvas.clipRect(rect);
+    // Thicker, softer strokes: hairlines shimmer when the book is tilted.
+    final hatch = Paint()
+      ..strokeWidth = 1.3
+      ..isAntiAlias = true
+      ..color = boardDark.withValues(alpha: (atStart ? 0.15 : 0.11) * o);
+    const step = 14.0;
+    for (var d = -rect.height; d < rect.width; d += step) {
+      canvas.drawLine(
+        Offset(rect.left + d, rect.top),
+        Offset(rect.left + d + rect.height, rect.bottom),
+        hatch,
+      );
+      canvas.drawLine(
+        Offset(rect.left + d, rect.bottom),
+        Offset(rect.left + d + rect.height, rect.top),
+        hatch,
+      );
+    }
+    canvas.restore();
     // Gutter: darkest at the seam, fading away from it.
     canvas.drawRect(
       Rect.fromLTRB(seam - 16, page.top, seam, bottom),
@@ -986,7 +1009,7 @@ class _BlockPainter extends CustomPainter {
     _edge(canvas, geo.rightPage, true, rightT, 1);
     if (geo.land) {
       final lo =
-          ((Curves.easeInOutCubic.transform(openAnim.value) - 0.72) / 0.28)
+          ((Curves.easeInOutSine.transform(openAnim.value) - 0.55) / 0.45)
               .clamp(0.0, 1.0);
       if (lo > 0) _edge(canvas, geo.leftPage, false, leftT, lo);
     }
@@ -1043,6 +1066,7 @@ class _EndpaperPainter extends CustomPainter {
   final Color color;
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.clipRect(Offset.zero & size); // lines used to spill over the page
     canvas.drawRect(
       Offset.zero & size,
       Paint()..color = const Color(0xFFE4D7B6),

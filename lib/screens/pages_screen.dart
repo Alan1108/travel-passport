@@ -9,6 +9,7 @@ import '../data/passport_store.dart';
 import '../widgets/book/open_book.dart';
 import '../widgets/leather_cover.dart';
 import '../widgets/mat_background.dart';
+import '../widgets/tilt.dart';
 import '../widgets/ui/ui.dart';
 import 'add_trip_screen.dart';
 import 'map_screen.dart';
@@ -33,8 +34,15 @@ class PagesScreen extends StatefulWidget {
   State<PagesScreen> createState() => _PagesScreenState();
 }
 
-class _PagesScreenState extends State<PagesScreen> {
+class _PagesScreenState extends State<PagesScreen>
+    with SingleTickerProviderStateMixin {
   final _ctrl = OpenBookController();
+  // Zoom-in while the cover swings open (and zoom-out when closing).
+  late final AnimationController _zoom = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+    value: _dbgPage >= 0 ? 1 : 0,
+  );
   bool _closing = false;
 
   @override
@@ -49,8 +57,10 @@ class _PagesScreenState extends State<PagesScreen> {
     // The cover swings open on its spine (no fade): start closed, then open.
     if (_dbgPage < 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await Future<void>.delayed(const Duration(milliseconds: 180));
-        if (mounted) _ctrl.open();
+        await Future<void>.delayed(const Duration(milliseconds: 380));
+        if (!mounted) return;
+        _zoom.forward();
+        _ctrl.open();
       });
     }
     PassportStats.ensureLoaded().then((_) {
@@ -67,6 +77,7 @@ class _PagesScreenState extends State<PagesScreen> {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     }
     _ctrl.dispose();
+    _zoom.dispose();
     super.dispose();
   }
 
@@ -74,7 +85,10 @@ class _PagesScreenState extends State<PagesScreen> {
     if (_closing) return;
     _closing = true;
     // Close the cover on its spine first, then drop back to the cover screen.
-    if (_ctrl.isOpen) await _ctrl.close();
+    if (_ctrl.isOpen) {
+      _zoom.reverse();
+      await _ctrl.close();
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -130,23 +144,48 @@ class _PagesScreenState extends State<PagesScreen> {
                 return Stack(
                   children: [
                     Positioned.fill(
-                      child: OpenBook(
-                        controller: _ctrl,
-                        pageCount: plan.length,
-                        initialPage: max(0, _dbgPage),
-                        startOpen: _dbgPage >= 0,
-                        debugTurn: double.tryParse(_dbgTurn),
-                        padding: land
-                            ? const EdgeInsets.fromLTRB(64, 60, 64, 4)
-                            : const EdgeInsets.fromLTRB(30, 64, 12, 92),
-                        boardColor: cc.base,
-                        boardDark: cc.dark,
-                        cover: LeatherCover(
-                          profile: store.profile,
-                          showStickers: false,
+                      child: AnimatedBuilder(
+                        animation: _zoom,
+                        builder: (context, child) {
+                          final t = Curves.easeInOutCubic.transform(
+                            _zoom.value,
+                          );
+                          // Subtle lean with the phone once the book is open.
+                          return TiltBuilder(
+                            builder: (context, tilt, _) => Transform(
+                              alignment: Alignment.center,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.0006)
+                                ..scaleByDouble(
+                                  0.8 + 0.2 * t,
+                                  0.8 + 0.2 * t,
+                                  1,
+                                  1,
+                                )
+                                ..rotateX(tilt.dy * 0.03 * t)
+                                ..rotateY(tilt.dx * 0.035 * t),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: OpenBook(
+                          controller: _ctrl,
+                          pageCount: plan.length,
+                          initialPage: max(0, _dbgPage),
+                          startOpen: _dbgPage >= 0,
+                          debugTurn: double.tryParse(_dbgTurn),
+                          padding: land
+                              ? const EdgeInsets.fromLTRB(64, 60, 64, 4)
+                              : const EdgeInsets.fromLTRB(30, 64, 12, 92),
+                          boardColor: cc.base,
+                          boardDark: cc.dark,
+                          cover: LeatherCover(
+                            profile: store.profile,
+                            showStickers: false,
+                          ),
+                          pageBuilder: (context, i, mode) =>
+                              _buildPage(context, store, stats, plan, i, mode),
                         ),
-                        pageBuilder: (context, i, mode) =>
-                            _buildPage(context, store, stats, plan, i, mode),
                       ),
                     ),
                     // Bars fade in once the cover has swung open.
@@ -186,28 +225,7 @@ class _PagesScreenState extends State<PagesScreen> {
                                         ),
                                         onPressed: _close,
                                       ),
-                                      Expanded(
-                                        child: Text(
-                                          context.tr(
-                                            'book.nav.page',
-                                            args: {
-                                              'n': (i + 1).toString().padLeft(
-                                                2,
-                                                '0',
-                                              ),
-                                              'total': plan.length
-                                                  .toString()
-                                                  .padLeft(2, '0'),
-                                            },
-                                          ),
-                                          textAlign: TextAlign.center,
-                                          style: AppType.mono(
-                                            11,
-                                            color: AppColors.onNightMuted,
-                                            spacing: 2,
-                                          ),
-                                        ),
-                                      ),
+                                      const Spacer(),
                                       if (land) ...[
                                         PillButton(
                                           context.tr('book.newStamp'),

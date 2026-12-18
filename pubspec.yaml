@@ -46,6 +46,7 @@ dependencies:
   path_drawing: ^1.0.1
   flutter_localizations:
     sdk: flutter
+  sensors_plus: ^7.1.1
 
 dev_dependencies:
   flutter_test:

@@ -6,6 +6,7 @@ import '../data/passport_stats.dart';
 import '../models/avatar.dart';
 import '../models/models.dart';
 import 'avatar/avatar_view.dart';
+import 'dot_emblem.dart';
 import 'globe.dart';
 import 'leather_cover.dart';
 import 'stamp_widget.dart';
@@ -39,11 +40,16 @@ const _cream = AppColors.paperCream;
 TextStyle _anton(double size, Color c, {double ls = 0, double h = 1}) =>
     AppType.display(size, color: c, spacing: ls, height: h);
 
-TextStyle _label(double size, Color c,
-        {double ls = 2, FontWeight w = FontWeight.w700, double h = 1.15}) =>
-    AppType.label(size, color: c, spacing: ls, weight: w, height: h);
+TextStyle _label(
+  double size,
+  Color c, {
+  double ls = 2,
+  FontWeight w = FontWeight.w700,
+  double h = 1.15,
+}) => AppType.label(size, color: c, spacing: ls, weight: w, height: h);
 
-TextStyle _typed(double size, Color c) => AppType.typed(size, color: c, height: 1.2);
+TextStyle _typed(double size, Color c) =>
+    AppType.typed(size, color: c, height: 1.2);
 
 TextStyle _mono(double size, Color c, {double ls = 1.5}) =>
     AppType.mono(size, color: c, spacing: ls);
@@ -76,15 +82,14 @@ class ShareCardData {
     bool? showName,
     bool? showHome,
     (double, double)? focus,
-  }) =>
-      ShareCardData(
-        profile: profile,
-        trips: trips,
-        visited: visited,
-        showName: showName ?? this.showName,
-        showHome: showHome ?? this.showHome,
-        focus: focus ?? this.focus,
-      );
+  }) => ShareCardData(
+    profile: profile,
+    trips: trips,
+    visited: visited,
+    showName: showName ?? this.showName,
+    showHome: showHome ?? this.showHome,
+    focus: focus ?? this.focus,
+  );
 
   String? get name {
     if (!showName) return null;
@@ -94,9 +99,35 @@ class ShareCardData {
   }
 
   /// The avatar follows the name toggle (it is a picture of the holder).
-  AvatarConfig? get avatar => showName ? profile.avatar : null;
+  AvatarConfig? get avatar =>
+      showName && profile.photoMode == 0 ? profile.avatar : null;
 
-  String? get home => showHome && profile.hasHome ? profile.homeCity!.trim() : null;
+  /// Holder picture follows the info-page setting: avatar or origin globe.
+  bool get showGlobe => showName && profile.photoMode == 1;
+
+  bool get hasPicture => avatar != null || showGlobe;
+
+  Widget picture(double size) => showGlobe
+      ? Container(
+          width: size,
+          height: size,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.ink,
+          ),
+          child: ClipOval(
+            child: DotEmblem(
+              lat: profile.homeLat,
+              lon: profile.homeLon,
+              size: size,
+              dense: false,
+            ),
+          ),
+        )
+      : AvatarView(config: avatar!, size: size, passportPhoto: true);
+
+  String? get home =>
+      showHome && profile.hasHome ? profile.homeCity!.trim() : null;
   (double, double)? get homePoint =>
       showHome && profile.hasHome ? (profile.homeLat!, profile.homeLon!) : null;
 
@@ -110,9 +141,14 @@ class ShareCardData {
     return years.contains(profile.year) ? profile.year : years.reduce(math.max);
   }
 
-  List<Trip> get yearTrips => [for (final t in trips) if (t.date.year == statsYear) t];
-  Set<String> get yearVisited =>
-      {for (final t in yearTrips) if (t.countryCode != null) t.countryCode!};
+  List<Trip> get yearTrips => [
+    for (final t in trips)
+      if (t.date.year == statsYear) t,
+  ];
+  Set<String> get yearVisited => {
+    for (final t in yearTrips)
+      if (t.countryCode != null) t.countryCode!,
+  };
   int get yearStamps => yearTrips.length;
   double get yearKm => _stats.kmFlown(statsYear);
 
@@ -130,7 +166,8 @@ class ShareCardData {
 
   /// Best-rated first, then most recent.
   List<Trip> bestTrips(int n) {
-    final l = [...trips]..sort((a, b) {
+    final l = [...trips]
+      ..sort((a, b) {
         final r = b.rating.compareTo(a.rating);
         return r != 0 ? r : b.date.compareTo(a.date);
       });
@@ -139,7 +176,9 @@ class ShareCardData {
 
   /// Centre of the visited countries (mean direction on the sphere).
   static Future<(double, double)?> computeFocus(
-      Set<String> visited, List<Trip> trips) async {
+    Set<String> visited,
+    List<Trip> trips,
+  ) async {
     if (visited.isEmpty) return null;
     final world = await WorldData.load();
     final pts = <Offset>[];
@@ -179,11 +218,12 @@ class ShareCard extends StatelessWidget {
   final ShareDesign design;
   final ShareFormat format;
   final ShareCardData data;
-  const ShareCard(
-      {super.key,
-      required this.design,
-      required this.format,
-      required this.data});
+  const ShareCard({
+    super.key,
+    required this.design,
+    required this.format,
+    required this.data,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -211,16 +251,26 @@ class _Watermark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rule = Expanded(
-        child: Container(height: 0.6, color: color.withValues(alpha: 0.35)));
-    return Row(children: [
-      rule,
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Text(context.tr('share.card.madeWith'),
-            style: _label(7.5, color.withValues(alpha: 0.7), ls: 2.2, w: FontWeight.w600)),
-      ),
-      rule,
-    ]);
+      child: Container(height: 0.6, color: color.withValues(alpha: 0.35)),
+    );
+    return Row(
+      children: [
+        rule,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            context.tr('share.card.madeWith'),
+            style: _label(
+              7.5,
+              color.withValues(alpha: 0.7),
+              ls: 2.2,
+              w: FontWeight.w600,
+            ),
+          ),
+        ),
+        rule,
+      ],
+    );
   }
 }
 
@@ -241,7 +291,10 @@ class _GlobeCard extends StatelessWidget {
     return Container(
       width: d,
       height: d,
-      decoration: const BoxDecoration(color: AppColors.ink, shape: BoxShape.circle),
+      decoration: const BoxDecoration(
+        color: AppColors.ink,
+        shape: BoxShape.circle,
+      ),
       clipBehavior: Clip.antiAlias,
       child: OverflowBox(
         maxWidth: d,
@@ -252,55 +305,80 @@ class _GlobeCard extends StatelessWidget {
           autoRotate: false,
           initialLatLon: data.focus ?? const (18.0, -30.0),
           homePoint: data.homePoint,
-          style: const GlobeStyle(showRing: false, showShadow: false, showGlow: false),
+          style: const GlobeStyle(
+            showRing: false,
+            showShadow: false,
+            showGlow: false,
+          ),
         ),
       ),
     );
   }
 
-  Widget _stat(BuildContext context, String v, String key, double vs, double ls) =>
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(v, style: _anton(vs, AppColors.ink, h: 1.0)),
-        const SizedBox(height: 4),
-        Text(context.tr(key).toUpperCase(), style: _mono(ls, AppColors.ink, ls: 1.2)),
-      ]);
+  Widget _stat(
+    BuildContext context,
+    String v,
+    String key,
+    double vs,
+    double ls,
+  ) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(v, style: _anton(vs, AppColors.ink, h: 1.0)),
+      const SizedBox(height: 4),
+      Text(
+        context.tr(key).toUpperCase(),
+        style: _mono(ls, AppColors.ink, ls: 1.2),
+      ),
+    ],
+  );
 
   Widget _bottom(BuildContext context, {required double nameSize}) {
     final name = data.name;
     final home = data.home;
-    final av = data.avatar;
-    if (name == null && home == null && av == null) {
-      return Align(alignment: Alignment.centerRight, child: const _Barcode(width: 82));
+    final hasPic = data.hasPicture;
+    if (name == null && home == null && !hasPic) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: const _Barcode(width: 82),
+      );
     }
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      if (av != null) ...[
-        AvatarView(config: av, size: 34, passportPhoto: true),
-        const SizedBox(width: 10),
-      ],
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (name != null)
-              Text(name.toUpperCase(),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (hasPic) ...[data.picture(34), const SizedBox(width: 10)],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (name != null)
+                Text(
+                  name.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: _label(nameSize, AppColors.ink, ls: 2)),
-            if (home != null)
-              Padding(
-                padding: EdgeInsets.only(top: name != null ? 3 : 0),
-                child: Text(context.tr('share.card.from', args: {'city': home.toUpperCase()}),
+                  style: _label(nameSize, AppColors.ink, ls: 2),
+                ),
+              if (home != null)
+                Padding(
+                  padding: EdgeInsets.only(top: name != null ? 3 : 0),
+                  child: Text(
+                    context.tr(
+                      'share.card.from',
+                      args: {'city': home.toUpperCase()},
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _mono(9, AppColors.ink, ls: 1.5)),
-              ),
-          ],
+                    style: _mono(9, AppColors.ink, ls: 1.5),
+                  ),
+                ),
+            ],
+          ),
         ),
-      ),
-      const SizedBox(width: 10),
-      const _Barcode(width: 82),
-    ]);
+        const SizedBox(width: 10),
+        const _Barcode(width: 82),
+      ],
+    );
   }
 
   @override
@@ -314,8 +392,14 @@ class _GlobeCard extends StatelessWidget {
     final header = Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text('TRAVEL PASSPORT', style: _mono(story ? 11 : 10, AppColors.ink, ls: 2)),
-        Text('${data.statsYear}', style: _mono(story ? 11 : 10, AppColors.ink, ls: 2)),
+        Text(
+          'TRAVEL PASSPORT',
+          style: _mono(story ? 11 : 10, AppColors.ink, ls: 2),
+        ),
+        Text(
+          '${data.statsYear}',
+          style: _mono(story ? 11 : 10, AppColors.ink, ls: 2),
+        ),
       ],
     );
     return ColoredBox(
@@ -323,66 +407,91 @@ class _GlobeCard extends StatelessWidget {
       child: story
           ? Padding(
               padding: const EdgeInsets.fromLTRB(26, 26, 26, 26),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                header,
-                const SizedBox(height: 18),
-                Text('${context.tr('share.card.title1')}\n${context.tr('share.card.title2')}',
-                    style: _anton(56, AppColors.ink, h: 0.95)),
-                const Spacer(),
-                Center(child: _globe(250)),
-                const Spacer(),
-                Row(children: [
-                  for (final s in stats)
-                    Expanded(child: _stat(context, s.$1, s.$2, 46, 11)),
-                ]),
-                const SizedBox(height: 26),
-                _bottom(context, nameSize: 17),
-              ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  const SizedBox(height: 18),
+                  Text(
+                    '${context.tr('share.card.title1')}\n${context.tr('share.card.title2')}',
+                    style: _anton(56, AppColors.ink, h: 0.95),
+                  ),
+                  const Spacer(),
+                  Center(child: _globe(250)),
+                  const Spacer(),
+                  Row(
+                    children: [
+                      for (final s in stats)
+                        Expanded(child: _stat(context, s.$1, s.$2, 46, 11)),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
+                  _bottom(context, nameSize: 17),
+                ],
+              ),
             )
           : Padding(
               padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                header,
-                const SizedBox(height: 14),
-                Expanded(
-                  child: Row(children: [
-                    SizedBox(
-                      width: 128,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                                '${context.tr('share.card.title1')}\n${context.tr('share.card.title2')}',
-                                style: _anton(34, AppColors.ink, h: 0.95)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  const SizedBox(height: 14),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 128,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  '${context.tr('share.card.title1')}\n${context.tr('share.card.title2')}',
+                                  style: _anton(34, AppColors.ink, h: 0.95),
+                                ),
+                              ),
+                              const Spacer(),
+                              for (final s in stats)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        s.$1,
+                                        style: _anton(
+                                          28,
+                                          AppColors.ink,
+                                          h: 1.0,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 3,
+                                        ),
+                                        child: Text(
+                                          context.tr(s.$2).toUpperCase(),
+                                          style: _mono(8, AppColors.ink, ls: 1),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
                           ),
-                          const Spacer(),
-                          for (final s in stats)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(s.$1, style: _anton(28, AppColors.ink, h: 1.0)),
-                                    const SizedBox(width: 6),
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 3),
-                                      child: Text(context.tr(s.$2).toUpperCase(),
-                                          style: _mono(8, AppColors.ink, ls: 1)),
-                                    ),
-                                  ]),
-                            ),
-                        ],
-                      ),
+                        ),
+                        Expanded(child: Center(child: _globe(176))),
+                      ],
                     ),
-                    Expanded(child: Center(child: _globe(176))),
-                  ]),
-                ),
-                const SizedBox(height: 10),
-                _bottom(context, nameSize: 13),
-              ]),
+                  ),
+                  const SizedBox(height: 10),
+                  _bottom(context, nameSize: 13),
+                ],
+              ),
             ),
     );
   }
@@ -395,15 +504,29 @@ class _Barcode extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-      size: Size(width, width * 16 / 50), painter: const _BarcodePainter());
+    size: Size(width, width * 16 / 50),
+    painter: const _BarcodePainter(),
+  );
 }
 
 class _BarcodePainter extends CustomPainter {
   const _BarcodePainter();
   static const _bars = [
-    (0.0, 1.0), (4.0, 1.0), (6.5, 3.0), (12.5, 2.0), (16.5, 1.0), (18.5, 1.0),
-    (22.5, 2.0), (25.5, 1.0), (28.0, 1.5), (31.0, 1.0), (33.0, 3.0), (37.5, 1.0),
-    (39.5, 1.0), (43.5, 2.0), (46.5, 1.0),
+    (0.0, 1.0),
+    (4.0, 1.0),
+    (6.5, 3.0),
+    (12.5, 2.0),
+    (16.5, 1.0),
+    (18.5, 1.0),
+    (22.5, 2.0),
+    (25.5, 1.0),
+    (28.0, 1.5),
+    (31.0, 1.0),
+    (33.0, 3.0),
+    (37.5, 1.0),
+    (39.5, 1.0),
+    (43.5, 2.0),
+    (46.5, 1.0),
   ];
 
   @override
@@ -430,7 +553,11 @@ class _Slot {
 const _storySlots = <int, List<_Slot>>{
   1: [_Slot(0.5, 0.46, 0.84)],
   2: [_Slot(0.36, 0.28, 0.62), _Slot(0.64, 0.70, 0.62)],
-  3: [_Slot(0.30, 0.20, 0.54), _Slot(0.70, 0.50, 0.54), _Slot(0.32, 0.80, 0.54)],
+  3: [
+    _Slot(0.30, 0.20, 0.54),
+    _Slot(0.70, 0.50, 0.54),
+    _Slot(0.32, 0.80, 0.54),
+  ],
   5: [
     _Slot(0.26, 0.16, 0.46),
     _Slot(0.74, 0.28, 0.44),
@@ -492,7 +619,9 @@ class _StampWallCard extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         const ColoredBox(color: AppColors.paperCream),
-        const RepaintBoundary(child: CustomPaint(painter: PaperTexturePainter())),
+        const RepaintBoundary(
+          child: CustomPaint(painter: PaperTexturePainter()),
+        ),
         // Page frame with corner ticks.
         Positioned.fill(
           child: Padding(
@@ -507,11 +636,15 @@ class _StampWallCard extends StatelessWidget {
           top: story ? 36 : 22,
           child: Row(
             children: [
-              Text('TRAVEL PASSPORT',
-                  style: _label(9.5, AppColors.ink, ls: 3.4)),
+              Text(
+                'TRAVEL PASSPORT',
+                style: _label(9.5, AppColors.ink, ls: 3.4),
+              ),
               const Spacer(),
-              Text(context.tr('share.wall.kicker', args: {'year': data.statsYear}),
-                  style: _label(9.5, AppColors.inkRed, ls: 3)),
+              Text(
+                context.tr('share.wall.kicker', args: {'year': data.statsYear}),
+                style: _label(9.5, AppColors.inkRed, ls: 3),
+              ),
             ],
           ),
         ),
@@ -522,18 +655,19 @@ class _StampWallCard extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(context.tr('share.wall.title'),
-                style: _anton(story ? 52 : 30, _indigo, ls: 1.2, h: 1.0)),
+            child: Text(
+              context.tr('share.wall.title'),
+              style: _anton(story ? 52 : 30, _indigo, ls: 1.2, h: 1.0),
+            ),
           ),
         ),
-        if (data.avatar != null)
+        if (data.hasPicture)
           Positioned(
             right: pad + 6,
             top: story ? 56 : 40,
             child: Transform.rotate(
               angle: 0.045,
-              child: AvatarView(
-                  config: data.avatar!, size: story ? 58 : 44, passportPhoto: true),
+              child: data.picture(story ? 58 : 44),
             ),
           ),
         if (data.name != null)
@@ -541,10 +675,12 @@ class _StampWallCard extends StatelessWidget {
             left: pad + 6,
             right: pad + 6,
             top: story ? 112 : 70,
-            child: Text('${context.tr('share.wall.holder')}  ${data.name!.toUpperCase()}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _typed(story ? 11.5 : 10, AppColors.ink)),
+            child: Text(
+              '${context.tr('share.wall.holder')}  ${data.name!.toUpperCase()}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _typed(story ? 11.5 : 10, AppColors.ink),
+            ),
           ),
         // Stamp field
         Positioned(
@@ -554,17 +690,28 @@ class _StampWallCard extends StatelessWidget {
           height: fieldH - (data.name != null ? (story ? 14 : 16) : 0),
           child: shown.isEmpty
               ? _EmptyWall(story: story)
-              : LayoutBuilder(builder: (context, c) {
-                  return Stack(clipBehavior: Clip.none, children: [
-                    for (var i = 0; i < shown.length; i++)
-                      Positioned(
-                        left: slots[i].cx * c.maxWidth - slots[i].size * c.maxWidth / 2,
-                        top: slots[i].cy * c.maxHeight - slots[i].size * c.maxWidth / 2,
-                        child: StampWidget(
-                            trip: shown[i], size: slots[i].size * c.maxWidth),
-                      ),
-                  ]);
-                }),
+              : LayoutBuilder(
+                  builder: (context, c) {
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (var i = 0; i < shown.length; i++)
+                          Positioned(
+                            left:
+                                slots[i].cx * c.maxWidth -
+                                slots[i].size * c.maxWidth / 2,
+                            top:
+                                slots[i].cy * c.maxHeight -
+                                slots[i].size * c.maxWidth / 2,
+                            child: StampWidget(
+                              trip: shown[i],
+                              size: slots[i].size * c.maxWidth,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
         ),
         // Totals + MRZ
         Positioned(
@@ -606,7 +753,7 @@ class _FramePainter extends CustomPainter {
       Offset.zero,
       Offset(size.width, 0),
       Offset(0, size.height),
-      Offset(size.width, size.height)
+      Offset(size.width, size.height),
     ]) {
       final sx = c.dx == 0 ? 1.0 : -1.0, sy = c.dy == 0 ? 1.0 : -1.0;
       canvas.drawLine(c, c + Offset(t * sx, 0), q);
@@ -627,26 +774,38 @@ class _Totals extends StatelessWidget {
   Widget build(BuildContext context) {
     if (data.isEmpty) return const SizedBox.shrink();
     Widget cell(String v, String l, Color c) => Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(v, style: _anton(story ? 34 : 24, c, h: 1.0)),
-              const SizedBox(width: 6),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 3),
-                child: Text(l.toUpperCase(),
-                    style: _mono(8.5, AppColors.ink.withValues(alpha: 0.75), ls: 1.5)),
-              ),
-            ],
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(v, style: _anton(story ? 34 : 24, c, h: 1.0)),
+          const SizedBox(width: 6),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 3),
+            child: Text(
+              l.toUpperCase(),
+              style: _mono(8.5, AppColors.ink.withValues(alpha: 0.75), ls: 1.5),
+            ),
           ),
-        );
-    return Row(children: [
-      if (data.visited.isNotEmpty)
-        cell('${data.visited.length}', context.tr('share.stat.countries'), _coral),
-      cell('${data.stamps}', context.tr('share.stat.stamps'), _indigo),
-      if (story || data.visited.isEmpty)
-        cell('${data.yearSpan}', context.tr('share.stat.years'), AppColors.inkGreen),
-    ]);
+        ],
+      ),
+    );
+    return Row(
+      children: [
+        if (data.visited.isNotEmpty)
+          cell(
+            '${data.visited.length}',
+            context.tr('share.stat.countries'),
+            _coral,
+          ),
+        cell('${data.stamps}', context.tr('share.stat.stamps'), _indigo),
+        if (story || data.visited.isEmpty)
+          cell(
+            '${data.yearSpan}',
+            context.tr('share.stat.years'),
+            AppColors.inkGreen,
+          ),
+      ],
+    );
   }
 }
 
@@ -655,7 +814,8 @@ class _MrzStrip extends StatelessWidget {
   final bool story;
   const _MrzStrip({required this.data, required this.story});
 
-  String _pad(String s) => s.length >= 44 ? s.substring(0, 44) : s.padRight(44, '<');
+  String _pad(String s) =>
+      s.length >= 44 ? s.substring(0, 44) : s.padRight(44, '<');
 
   @override
   Widget build(BuildContext context) {
@@ -666,15 +826,19 @@ class _MrzStrip extends StatelessWidget {
         .replaceAll(RegExp(r'\s+'), '<<');
     final l1 = _pad('P<TRV${raw.isEmpty ? 'TRAVELER' : raw}');
     final l2 = _pad(
-        'TP${data.year}<${data.visited.length.toString().padLeft(3, '0')}C'
-        '${data.stamps.toString().padLeft(3, '0')}T<<');
+      'TP${data.year}<${data.visited.length.toString().padLeft(3, '0')}C'
+      '${data.stamps.toString().padLeft(3, '0')}T<<',
+    );
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: story ? 8 : 5),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.5),
         border: Border.symmetric(
-            horizontal: BorderSide(
-                color: AppColors.ink.withValues(alpha: 0.35), width: 0.8)),
+          horizontal: BorderSide(
+            color: AppColors.ink.withValues(alpha: 0.35),
+            width: 0.8,
+          ),
+        ),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -700,7 +864,8 @@ class _EmptyWall extends StatelessWidget {
       children: [
         Positioned.fill(
           child: CustomPaint(
-              painter: _GhostStampsPainter(count: story ? 5 : 3, story: story)),
+            painter: _GhostStampsPainter(count: story ? 5 : 3, story: story),
+          ),
         ),
         Center(
           child: Container(
@@ -712,11 +877,15 @@ class _EmptyWall extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(context.tr('share.wall.emptyTitle'),
-                    style: _label(story ? 13 : 11, _coral, ls: 3)),
+                Text(
+                  context.tr('share.wall.emptyTitle'),
+                  style: _label(story ? 13 : 11, _coral, ls: 3),
+                ),
                 const SizedBox(height: 4),
-                Text(context.tr('share.wall.emptyBody'),
-                    style: _typed(story ? 12 : 10.5, AppColors.ink)),
+                Text(
+                  context.tr('share.wall.emptyBody'),
+                  style: _typed(story ? 12 : 10.5, AppColors.ink),
+                ),
               ],
             ),
           ),
@@ -733,9 +902,7 @@ class _GhostStampsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final slots = story
-        ? _storySlots[5]!
-        : _squareSlots[3]!;
+    final slots = story ? _storySlots[5]! : _squareSlots[3]!;
     final p = Paint()
       ..color = AppColors.ink.withValues(alpha: 0.22)
       ..style = PaintingStyle.stroke
@@ -770,9 +937,7 @@ class _CoverCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final story = format == ShareFormat.story;
-    final profile = data.profile.copyWith(
-      ownerName: data.name ?? '',
-    );
+    final profile = data.profile.copyWith(ownerName: data.name ?? '');
     final coverH = story ? 500.0 : 290.0;
     final coverTop = story ? 40.0 : 4.0;
     final ribbonTop = coverTop + coverH * 0.92 - 4;
@@ -799,14 +964,16 @@ class _CoverCard extends StatelessWidget {
             child: Transform.rotate(
               angle: 0.04,
               child: _Ribbon(
-                  width: story ? 332 : 300,
-                  text: data.isEmpty
-                      ? context.tr('share.cover.ready')
-                      : context.tr(
-                          data.visited.isNotEmpty
-                              ? 'share.cover.countries'
-                              : 'share.cover.stamps',
-                          count: data.headlineCount)),
+                width: story ? 332 : 300,
+                text: data.isEmpty
+                    ? context.tr('share.cover.ready')
+                    : context.tr(
+                        data.visited.isNotEmpty
+                            ? 'share.cover.countries'
+                            : 'share.cover.stamps',
+                        count: data.headlineCount,
+                      ),
+              ),
             ),
           ),
         ),
@@ -816,10 +983,19 @@ class _CoverCard extends StatelessWidget {
             right: 24,
             top: 556,
             child: Center(
-              child: Text(context.tr('share.cover.issuedIn', args: {'city': home.toUpperCase()}),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _label(11, Colors.white.withValues(alpha: 0.85), ls: 3.4)),
+              child: Text(
+                context.tr(
+                  'share.cover.issuedIn',
+                  args: {'city': home.toUpperCase()},
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _label(
+                  11,
+                  Colors.white.withValues(alpha: 0.85),
+                  ls: 3.4,
+                ),
+              ),
             ),
           ),
         Positioned(
@@ -853,12 +1029,19 @@ class _Ribbon extends StatelessWidget {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(text,
-                    maxLines: 1,
-                    style: _anton(21, _cream, ls: 2.2, h: 1.0).copyWith(
-                        shadows: const [
-                          Shadow(color: Color(0x66000000), offset: Offset(0, 1), blurRadius: 1)
-                        ])),
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  style: _anton(21, _cream, ls: 2.2, h: 1.0).copyWith(
+                    shadows: const [
+                      Shadow(
+                        color: Color(0x66000000),
+                        offset: Offset(0, 1),
+                        blurRadius: 1,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -877,10 +1060,11 @@ class _RibbonPainter extends CustomPainter {
     const dark = Color(0xFF7E1E1A);
     // Drop shadow
     canvas.drawRect(
-        Rect.fromLTWH(tail, 5, w - tail * 2, bodyH),
-        Paint()
-          ..color = Colors.black.withValues(alpha: 0.4)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+      Rect.fromLTWH(tail, 5, w - tail * 2, bodyH),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.4)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
     // Tails behind
     final left = Path()
       ..moveTo(0, h * 0.2)
@@ -902,33 +1086,37 @@ class _RibbonPainter extends CustomPainter {
     // Folds
     final foldPaint = Paint()..color = const Color(0xFF4A100F);
     canvas.drawPath(
-        Path()
-          ..moveTo(tail, bodyH)
-          ..lineTo(tail + 8, bodyH)
-          ..lineTo(tail + 8, h)
-          ..close(),
-        foldPaint);
+      Path()
+        ..moveTo(tail, bodyH)
+        ..lineTo(tail + 8, bodyH)
+        ..lineTo(tail + 8, h)
+        ..close(),
+      foldPaint,
+    );
     canvas.drawPath(
-        Path()
-          ..moveTo(w - tail, bodyH)
-          ..lineTo(w - tail - 8, bodyH)
-          ..lineTo(w - tail - 8, h)
-          ..close(),
-        foldPaint);
+      Path()
+        ..moveTo(w - tail, bodyH)
+        ..lineTo(w - tail - 8, bodyH)
+        ..lineTo(w - tail - 8, h)
+        ..close(),
+      foldPaint,
+    );
     // Body
     final body = Rect.fromLTWH(tail, 0, w - tail * 2, bodyH);
     canvas.drawRect(
-        body,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFD8473B), Color(0xFFB02A2A), Color(0xFF8E1F1F)],
-          ).createShader(body));
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFD8473B), Color(0xFFB02A2A), Color(0xFF8E1F1F)],
+        ).createShader(body),
+    );
     // Satin sheen
     canvas.drawRect(
-        Rect.fromLTWH(tail, bodyH * 0.12, body.width, bodyH * 0.16),
-        Paint()..color = Colors.white.withValues(alpha: 0.12));
+      Rect.fromLTWH(tail, bodyH * 0.12, body.width, bodyH * 0.16),
+      Paint()..color = Colors.white.withValues(alpha: 0.12),
+    );
     // Stitching
     final st = Paint()
       ..color = _cream.withValues(alpha: 0.65)

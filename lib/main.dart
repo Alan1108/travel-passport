@@ -87,10 +87,20 @@ class _OnboardingGate extends StatelessWidget {
               builder: (context) => CoverScreen(
                 onOpen: () => Navigator.of(context).push(
                   PageRouteBuilder(
-                    // No fade: the passport itself swings open (PagesScreen).
-                    transitionDuration: Duration.zero,
-                    reverseTransitionDuration: Duration.zero,
+                    // Soft hand-over: the cover screen dissolves while the book
+                    // screen comes in, then the passport zooms in and swings open.
+                    transitionDuration: const Duration(milliseconds: 420),
+                    reverseTransitionDuration: const Duration(
+                      milliseconds: 420,
+                    ),
                     pageBuilder: (_, _, _) => const PagesScreen(),
+                    transitionsBuilder: (_, a, _, child) => FadeTransition(
+                      opacity: CurvedAnimation(
+                        parent: a,
+                        curve: const Interval(0.25, 1.0, curve: Curves.easeOut),
+                      ),
+                      child: child,
+                    ),
                   ),
                 ),
               ),

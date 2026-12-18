@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../theme/tokens.dart';
@@ -140,7 +141,9 @@ class PaperPage extends StatelessWidget {
   }
 }
 
-/// Dot grid (4px) + very faint graph-paper lines (every 24px).
+/// Paper texture: dot grid (4px), faint graph lines, a fine passport-style
+/// guilloche (interlaced wavy lines), paper fibres and speckles, and a soft
+/// warm vignette. Deterministic (seeded) and painted once per size.
 class PaperTexturePainter extends CustomPainter {
   const PaperTexturePainter();
 
@@ -161,6 +164,74 @@ class PaperTexturePainter extends CustomPainter {
     for (double y = 0; y < size.height; y += 24) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
+
+    // Guilloche: two families of sine waves that interlace into a woven band
+    // pattern, like the security background on real passport pages.
+    final wave = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.55
+      ..color = const Color(0x0C3A479C);
+    final wave2 = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.55
+      ..color = const Color(0x0AB02A2A);
+    const gap = 7.0;
+    var i = 0;
+    for (double y = -10; y < size.height + 10; y += gap, i++) {
+      for (final second in const [false, true]) {
+        final path = Path();
+        final amp = 5.0 + (i % 5);
+        final freq = (second ? 0.045 : 0.032);
+        final phase = i * 0.55 + (second ? 1.7 : 0.0);
+        for (double x = 0; x <= size.width + 8; x += 8) {
+          final yy = y + amp * math.sin(x * freq + phase);
+          x == 0 ? path.moveTo(x, yy) : path.lineTo(x, yy);
+        }
+        canvas.drawPath(path, second ? wave2 : wave);
+      }
+    }
+
+    // Paper fibres and speckles.
+    final rnd = math.Random(41);
+    final fibre = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.5
+      ..strokeCap = StrokeCap.round;
+    final n = (size.width * size.height / 900).clamp(80, 520).toInt();
+    for (var k = 0; k < n; k++) {
+      final x = rnd.nextDouble() * size.width;
+      final y = rnd.nextDouble() * size.height;
+      final len = 3 + rnd.nextDouble() * 9;
+      final ang = rnd.nextDouble() * math.pi;
+      fibre.color = (rnd.nextBool() ? const Color(0xFF8A7650) : const Color(0xFFFFFFFF))
+          .withValues(alpha: 0.05 + rnd.nextDouble() * 0.06);
+      final c = Offset(math.cos(ang) * len, math.sin(ang) * len);
+      final bend = Offset(-c.dy, c.dx) * (rnd.nextDouble() - 0.5) * 0.6;
+      canvas.drawPath(
+          Path()
+            ..moveTo(x, y)
+            ..quadraticBezierTo(x + c.dx / 2 + bend.dx, y + c.dy / 2 + bend.dy, x + c.dx, y + c.dy),
+          fibre);
+    }
+    final fleck = Paint();
+    for (var k = 0; k < n ~/ 2; k++) {
+      fleck.color = const Color(0xFF6B5B3A).withValues(alpha: 0.05 + rnd.nextDouble() * 0.07);
+      canvas.drawCircle(Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height),
+          0.35 + rnd.nextDouble() * 0.6, fleck);
+    }
+
+    // Warm aged edges.
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: Alignment.center,
+          radius: 1.05,
+          colors: const [Color(0x00000000), Color(0x14705A2A)],
+          stops: const [0.62, 1.0],
+        ).createShader(rect),
+    );
   }
 
   @override
