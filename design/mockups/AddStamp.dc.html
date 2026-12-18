@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nuevo sello</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Narrow:wght@400;600;700&family=Instrument+Serif:ital@0;1&family=Share+Tech+Mono&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F3EBD8;text-decoration:none}a:hover{color:#fff}
+.tbl{background:radial-gradient(1.2px 1.2px at 12% 18%,#fff8 50%,transparent),radial-gradient(1px 1px at 78% 9%,#fff6 50%,transparent),radial-gradient(1.4px 1.4px at 62% 74%,#fff5 50%,transparent),radial-gradient(1px 1px at 24% 88%,#fff6 50%,transparent),radial-gradient(1px 1px at 90% 52%,#fff7 50%,transparent),radial-gradient(1px 1px at 40% 40%,#fff4 50%,transparent),radial-gradient(120% 80% at 50% 35%,#2A3A8C 0%,#121a4d 45%,#070A1C 100%)}
+.lth{background-color:#2B3A8C;background-image:radial-gradient(circle at 30% 30%,#ffffff14 0 1.2px,transparent 1.6px),radial-gradient(circle at 70% 60%,#00000026 0 1.4px,transparent 1.8px);background-size:5px 5px,7px 7px}
+.ppr{background-color:#F3EBD8;background-image:radial-gradient(#0000000a 1px,transparent 1.2px);background-size:4px 4px}
+.mono{font-family:'Share Tech Mono',monospace}
+.cond{font-family:'Archivo Narrow',sans-serif}
+.disp{font-family:'Anton',sans-serif}
+.serif{font-family:'Instrument Serif',serif}
+.type{font-family:'Special Elite',monospace}
+</style>
+</helmet>
+
+<div class="ppr" style="width: 390px; height: 844px; position: relative; overflow: hidden; color: #1E2447; font-family: 'Archivo Narrow', sans-serif">
+  <div style="position: absolute; top: 20px; left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: center">
+    <a href="Visa.dc.html" aria-label="Cancelar" style="width: 44px; height: 44px; border-radius: 22px; border: 1.5px solid #1E244733; display: flex; align-items: center; justify-content: center; color: #1E2447"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></a>
+    <h1 class="disp" style="margin: 0; font-size: 22px; font-weight: 400; letter-spacing: 2px">NUEVO SELLO</h1>
+    <a href="Visa.dc.html" aria-label="Guardar sello" style="width: 44px; height: 44px; border-radius: 22px; background: #1E2447; display: flex; align-items: center; justify-content: center; color: #F3EBD8"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg></a>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; top: 76px; height: 150px; display: flex; align-items: center; justify-content: center; border-bottom: 1px dashed #1E244744">
+    <div style="width: 128px; height: 128px; border-radius: 64px; border: 3px solid {{ink}}; color: {{ink}}; transform: rotate(-8deg); display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: inset 0 0 0 5px #F3EBD8, inset 0 0 0 6.5px {{ink}}">
+      <div class="mono" style="font-size: 9px; letter-spacing: 2px">ENTRADA</div>
+      <div class="disp" style="font-size: 26px; line-height: 1.05">KIOTO</div>
+      <div class="mono" style="font-size: 10px">04 ABR 2026</div>
+      <div style="font-size: 11px; letter-spacing: 2px">★★★★★</div>
+    </div>
+    <div class="mono" style="position: absolute; right: 18px; bottom: 10px; font-size: 9px; letter-spacing: 1.5px; color: #6b6450">VISTA PREVIA</div>
+  </div>
+
+  <div style="position: absolute; left: 20px; right: 20px; top: 240px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="place" class="mono" style="font-size: 10px; letter-spacing: 1.5px; color: #4a4536">LUGAR</label>
+      <div style="display: flex; gap: 8px">
+        <div style="flex: 1; height: 48px; border: 1.5px solid #1E2447; border-radius: 10px; display: flex; align-items: center; gap: 8px; padding: 0 12px; box-sizing: border-box">
+          <div style="width: 22px; height: 15px; background: radial-gradient(circle, #BC002D 0 4px, #fff 4.5px); box-shadow: 0 0 0 1px #1E244733"></div>
+          <input id="place" value="Japón" style="flex: 1; min-width: 0; border: 0; background: transparent; font: 700 17px 'Archivo Narrow', sans-serif; color: #1E2447; outline: none">
+        </div>
+        <a href="Globe.dc.html" aria-label="Elegir en el globo" style="width: 48px; height: 48px; border-radius: 10px; background: #1E2447; color: #F3EBD8; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3.5 9h17"/><path d="M3.5 15h17"/></svg></a>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="city" class="mono" style="font-size: 10px; letter-spacing: 1.5px; color: #4a4536">CIUDAD</label>
+        <input id="city" value="Kioto" style="height: 44px; border: 1.5px solid #1E2447; border-radius: 10px; padding: 0 12px; background: transparent; font: 600 16px 'Archivo Narrow', sans-serif; color: #1E2447">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="date" class="mono" style="font-size: 10px; letter-spacing: 1.5px; color: #4a4536">FECHA</label>
+        <div style="height: 44px; border: 1.5px solid #1E2447; border-radius: 10px; padding: 0 12px; display: flex; align-items: center; gap: 8px; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4 5h16v15H4z"/><path d="M4 10h16"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><input id="date" value="04 abr 2026" style="flex: 1; min-width: 0; border: 0; background: transparent; font: 600 16px 'Archivo Narrow', sans-serif; color: #1E2447"></div>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <div class="mono" style="font-size: 10px; letter-spacing: 1.5px; color: #4a4536">VALORACIÓN</div>
+      <div style="display: flex; gap: 2px; color: #B02A2A">
+        <button type="button" aria-label="1 estrella" style="width: 40px; height: 40px; border: 0; background: transparent; color: #B02A2A; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg></button>
+        <button type="button" aria-label="2 estrellas" style="width: 40px; height: 40px; border: 0; background: transparent; color: #B02A2A; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg></button>
+        <button type="button" aria-label="3 estrellas" style="width: 40px; height: 40px; border: 0; background: transparent; color: #B02A2A; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg></button>
+        <button type="button" aria-label="4 estrellas" style="width: 40px; height: 40px; border: 0; background: transparent; color: #B02A2A; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg></button>
+        <button type="button" aria-label="5 estrellas" style="width: 40px; height: 40px; border: 0; background: transparent; color: #B02A2A; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg></button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div class="mono" style="font-size: 10px; letter-spacing: 1.5px; color: #4a4536">TINTA</div>
+      <div style="display: flex; gap: 10px">
+        <sc-for list="{{ inks }}" as="k" hint-placeholder-count="4">
+          <button type="button" aria-label="{{ k.label }}" onClick="{{ k.pick }}" style="width: 44px; height: 44px; border-radius: 22px; border: 0; padding: 0; background: {{ k.color }}; box-shadow: {{ k.ring }}; cursor: pointer"></button>
+        </sc-for>
+        <button type="button" style="margin-left: auto; height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid #1E2447; background: transparent; color: #1E2447; display: flex; align-items: center; gap: 6px; font: 700 12px 'Archivo Narrow', sans-serif; letter-spacing: 1.5px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M5 21V3"/><path d="M5 4h14l-3.5 4.5L19 13H5"/></svg> BANDERA</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div class="mono" style="font-size: 10px; letter-spacing: 1.5px; color: #4a4536">ETIQUETAS</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <span style="height: 32px; padding: 0 12px; border-radius: 16px; background: #1E2447; color: #F3EBD8; display: flex; align-items: center; font-size: 13px; font-weight: 600">#templos</span>
+        <span style="height: 32px; padding: 0 12px; border-radius: 16px; background: #1E2447; color: #F3EBD8; display: flex; align-items: center; font-size: 13px; font-weight: 600">#comida</span>
+        <span style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1.5px dashed #1E244777; display: flex; align-items: center; font-size: 13px; font-weight: 600">#playa</span>
+        <span style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1.5px dashed #1E244777; display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M12 4v16"/><path d="M4 12h16"/></svg> etiqueta</span>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div class="mono" style="font-size: 10px; letter-spacing: 1.5px; color: #4a4536">FOTOS · NOTA</div>
+      <div style="display: flex; gap: 8px">
+        <button type="button" aria-label="Añadir fotos" style="width: 76px; height: 76px; border-radius: 10px; border: 1.5px dashed #1E2447; background: transparent; color: #1E2447; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M13 4H3v16h16v-8"/><path d="M3 16l5-5 4 4 2-2 5 5"/><path d="M19 2v6"/><path d="M16 5h6"/></svg></button>
+        <div data-picture-slot style="width: 76px; height: 76px; border-radius: 10px; background: #d9ccae; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #4a4536">Foto</div>
+        <button type="button" style="flex: 1; height: 76px; border-radius: 10px; border: 1.5px solid #1E244733; background: #ffffff55; color: #4a4536; display: flex; align-items: center; gap: 8px; padding: 0 12px; font: italic 16px 'Instrument Serif', serif; text-align: left"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M9 12h6"/><path d="M9 16h4"/></svg> Escribe una nota…</button>
+      </div>
+    </div>
+  </div>
+  <a href="Visa.dc.html" style="position: absolute; left: 20px; right: 20px; bottom: 30px; height: 54px; border-radius: 27px; background: #EE6B64; color: #1E2447; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; letter-spacing: 2px; font-size: 15px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="5.5" r="2.5"/><path d="M10 10v3"/><path d="M14 10v3"/><path d="M4 13h16v4H4z"/><path d="M4 21h16"/></svg> SELLAR EL PASAPORTE</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { ink: '#B02A2A' }; }
+  renderVals() {
+    const list = [['Tinta roja', '#B02A2A'], ['Tinta azul', '#1E2447'], ['Tinta verde', '#1F6B47'], ['Tinta morada', '#55307E']];
+    const ink = this.state.ink;
+    return {
+      ink,
+      inks: list.map(([label, color]) => ({ label, color, ring: color === ink ? '0 0 0 3px #F3EBD8, 0 0 0 5px ' + color : 'none', pick: () => this.setState({ ink: color }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

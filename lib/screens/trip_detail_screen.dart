@@ -1,18 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/countries.dart';
 import '../data/passport_store.dart';
 import '../models/models.dart';
-import '../theme/tokens.dart';
-import '../widgets/mat_background.dart';
-import '../widgets/paper_sheet.dart';
 import '../widgets/stamp_widget.dart';
+import '../widgets/ui/ui.dart';
 import 'add_trip_screen.dart';
 
+/// One stamp, full size: big stamp on a cream paper card, details below.
 class TripDetailScreen extends StatelessWidget {
   final Trip trip;
   const TripDetailScreen({super.key, required this.trip});
@@ -24,119 +22,119 @@ class TripDetailScreen extends StatelessWidget {
     final flag = t.countryCode == null ? null : Countries.flagFor(t.countryCode!);
     final hasCity = t.city != null && t.city!.trim().isNotEmpty;
     final hasNote = t.note != null && t.note!.trim().isNotEmpty;
+    final sub = [
+      if (hasCity && t.place.trim().isNotEmpty) t.place,
+      context.fmtDate(t.date, pattern: 'd MMM yyyy'),
+    ].join('  ·  ');
 
     return Scaffold(
-      backgroundColor: AppColors.matDeep,
-      body: MatBackground(
+      backgroundColor: AppColors.nightDeep,
+      body: NightBackdrop(
         child: SafeArea(
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
                 child: Row(
                   children: [
-                    _Circle(Icons.arrow_back_rounded, 'Back',
-                        () => Navigator.of(context).maybePop()),
-                    const Spacer(),
-                    _Circle(Icons.edit_rounded, 'Edit stamp', () {
-                      Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => AddTripScreen(editing: t)));
-                    }),
-                    const SizedBox(width: 10),
-                    _Circle(Icons.delete_outline_rounded, 'Delete stamp',
-                        () => _confirmDelete(context, t)),
+                    RoundIconButton(AppIconName.back,
+                        semanticLabel: context.tr('common.back'),
+                        onPressed: () => Navigator.of(context).maybePop()),
+                    const SizedBox(width: 52),
+                    Expanded(
+                      child: Text(context.tr('stamp.detail.title'),
+                          textAlign: TextAlign.center,
+                          style: AppType.display(22, color: AppColors.onNight, spacing: 2)),
+                    ),
+                    RoundIconButton(AppIconName.edit,
+                        semanticLabel: context.tr('stamp.detail.edit'),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => AddTripScreen(editing: t)))),
+                    const SizedBox(width: 8),
+                    RoundIconButton(AppIconName.delete,
+                        semanticLabel: context.tr('stamp.detail.delete'),
+                        onPressed: () => _confirmDelete(context, t)),
                   ],
                 ),
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
-                      boxShadow: const [
-                        BoxShadow(
-                            color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 12))
-                      ],
+                      color: AppColors.paperCream,
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: AppShadows.lift,
                     ),
-                    child: PaperSheet(
-                      seed: stampHash(t.id),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(children: [
+                      const Positioned.fill(
+                          child: RepaintBoundary(
+                              child: CustomPaint(painter: PaperTexturePainter()))),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const PageHeader(left: 'ENTRY', right: 'ENTRADA'),
-                            const SizedBox(height: 18),
-                            Center(
-                              child: StampWidget(trip: t, size: 270, animate: true),
-                            ),
-                            const SizedBox(height: 14),
-                            Center(
-                              child: Text(
-                                flag == null ? t.place : '$flag  ${t.place}',
-                                textAlign: TextAlign.center,
-                                style: PaperType.typed(size: 24),
+                            Row(children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                    color: AppColors.ink,
+                                    borderRadius: BorderRadius.circular(10)),
+                                child: Text('${t.date.year}',
+                                    style: AppType.mono(10, color: AppColors.paperCream)),
                               ),
-                            ),
-                            if (hasCity)
-                              Center(
-                                child: Text(t.city!,
-                                    style: PaperType.body(
-                                        size: 16,
-                                        color: AppColors.ink.withValues(alpha: 0.7))),
-                              ),
-                            const SizedBox(height: 18),
-                            _Row('DATE / FECHA',
-                                DateFormat('d MMMM yyyy').format(t.date)),
-                            if (t.rating > 0)
-                              _Row('RATING / VALORACIÓN', '',
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      for (var i = 0; i < 5; i++)
-                                        Icon(
-                                            i < t.rating
-                                                ? Icons.star_rounded
-                                                : Icons.star_outline_rounded,
-                                            size: 22,
-                                            color: i < t.rating
-                                                ? AppColors.inkRed
-                                                : AppColors.ink.withValues(alpha: 0.3)),
-                                    ],
-                                  )),
-                            if (t.tags.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 10),
-                                child: Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [for (final g in t.tags) _Tag(g)],
+                              const Spacer(),
+                              if (t.rating > 0) StarRow(t.rating, size: 14),
+                            ]),
+                            const SizedBox(height: 12),
+                            Center(child: StampWidget(trip: t, size: 250, animate: true)),
+                            const SizedBox(height: 8),
+                            const _Dashed(),
+                            const SizedBox(height: 16),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                if (flag != null) ...[
+                                  Text(flag, style: const TextStyle(fontSize: 28, height: 1.1)),
+                                  const SizedBox(width: 10),
+                                ],
+                                Expanded(
+                                  child: Text((hasCity ? t.city! : t.place).toUpperCase(),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppType.display(32, color: AppColors.ink, spacing: 0.4)),
                                 ),
-                              ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(sub.toUpperCase(),
+                                style: AppType.mono(11, color: AppColors.mutedInk, spacing: 1.2)),
+                            if (t.tags.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              Wrap(spacing: 8, runSpacing: 8, children: [
+                                for (final g in t.tags)
+                                  PaperChip(tagLabel(context, g), selected: true),
+                              ]),
+                            ],
                             if (hasNote) ...[
-                              const SizedBox(height: 18),
-                              Text('NOTES / NOTAS',
-                                  style: PaperType.label(
-                                      size: 10,
-                                      color: AppColors.ink.withValues(alpha: 0.6))),
+                              const SizedBox(height: 20),
+                              SectionLabel(context.tr('stamp.detail.note')),
                               const SizedBox(height: 6),
                               Text(t.note!.trim(),
-                                  style: PaperType.typed(size: 16)),
+                                  style: AppType.serif(22, color: AppColors.ink, italic: true, height: 1.2)),
                             ],
                             if (t.photoPaths.isNotEmpty) ...[
                               const SizedBox(height: 22),
-                              Text('PHOTOS / FOTOS',
-                                  style: PaperType.label(
-                                      size: 10,
-                                      color: AppColors.ink.withValues(alpha: 0.6))),
+                              SectionLabel(context.tr('stamp.detail.photos')),
                               const SizedBox(height: 8),
                               _Gallery(paths: t.photoPaths),
                             ],
                           ],
                         ),
                       ),
-                    ),
+                    ]),
                   ),
                 ),
               ),
@@ -152,44 +150,38 @@ class TripDetailScreen extends StatelessWidget {
     final nav = Navigator.of(context);
     final ok = await showDialog<bool>(
       context: context,
+      barrierColor: const Color(0xCC070A1C),
       builder: (ctx) => Dialog(
-        backgroundColor: AppColors.paper,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: AppColors.ink.withValues(alpha: 0.5))),
+        backgroundColor: AppColors.paperCream,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Padding(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Erase this stamp?', style: PaperType.typed(size: 22)),
+              Text(ctx.tr('stamp.detail.deleteTitle').toUpperCase(),
+                  style: AppType.display(24, color: AppColors.ink, spacing: 0.6, height: 1.1)),
               const SizedBox(height: 10),
-              Text(
-                  '${t.place} will be lifted from your passport, photos included. This cannot be undone.',
-                  style: PaperType.body(size: 15)),
+              Text(ctx.tr('stamp.detail.deleteBody', args: {'place': t.city?.trim().isNotEmpty == true ? t.city! : t.place}),
+                  style: AppType.serif(19, color: AppColors.labelInk, italic: true, height: 1.25)),
               const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: Text('KEEP IT',
-                        style: PaperType.label(size: 13, spacing: 2)),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.inkRed,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6))),
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text('ERASE',
-                        style: PaperType.label(
-                            size: 13, spacing: 2, color: AppColors.paper)),
-                  ),
-                ],
-              ),
+              Row(children: [
+                Expanded(
+                  child: PillButton(ctx.tr('stamp.detail.keep'),
+                      variant: PillVariant.navy,
+                      compact: true,
+                      onPressed: () => Navigator.pop(ctx, false)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PillButton(ctx.tr('stamp.detail.erase'),
+                      variant: PillVariant.coral,
+                      compact: true,
+                      onPressed: () => Navigator.pop(ctx, true)),
+                ),
+              ]),
             ],
           ),
         ),
@@ -202,70 +194,29 @@ class TripDetailScreen extends StatelessWidget {
   }
 }
 
-class _Circle extends StatelessWidget {
-  final IconData icon;
-  final String tip;
-  final VoidCallback onTap;
-  const _Circle(this.icon, this.tip, this.onTap);
-
+class _Dashed extends StatelessWidget {
+  const _Dashed();
   @override
-  Widget build(BuildContext context) => Tooltip(
-        message: tip,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.matDeep.withValues(alpha: 0.75),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-            ),
-            child: Icon(icon, color: Colors.white, size: 22),
-          ),
-        ),
+  Widget build(BuildContext context) => SizedBox(
+        height: 1,
+        child: CustomPaint(painter: _DashPainter(), size: const Size(double.infinity, 1)),
       );
 }
 
-class _Row extends StatelessWidget {
-  final String label, value;
-  final Widget? trailing;
-  const _Row(this.label, this.value, {this.trailing});
+class _DashPainter extends CustomPainter {
+  const _DashPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0x551E2447)
+      ..strokeWidth = 1;
+    for (double x = 0; x < size.width; x += 7) {
+      canvas.drawLine(Offset(x, 0.5), Offset(x + 4, 0.5), p);
+    }
+  }
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          border: Border(
-              bottom: BorderSide(color: AppColors.ink.withValues(alpha: 0.25), width: 0.8)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label,
-                  style: PaperType.label(
-                      size: 10.5, color: AppColors.ink.withValues(alpha: 0.65))),
-            ),
-            trailing ?? Text(value, style: PaperType.typed(size: 16)),
-          ],
-        ),
-      );
-}
-
-class _Tag extends StatelessWidget {
-  final String text;
-  const _Tag(this.text);
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          border: Border.all(color: AppColors.ink.withValues(alpha: 0.55)),
-          borderRadius: BorderRadius.circular(3),
-        ),
-        child: Text(text.toUpperCase(),
-            style: PaperType.label(size: 11, spacing: 1.6)),
-      );
+  bool shouldRepaint(_DashPainter o) => false;
 }
 
 class _Gallery extends StatelessWidget {
@@ -276,30 +227,23 @@ class _Gallery extends StatelessWidget {
   Widget build(BuildContext context) {
     return GridView.builder(
       shrinkWrap: true,
+      padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: paths.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8),
-      itemBuilder: (context, i) => GestureDetector(
+      itemBuilder: (context, i) => Pressable(
         onTap: () => Navigator.of(context).push(PageRouteBuilder<void>(
           opaque: false,
           pageBuilder: (_, _, _) => _Fullscreen(paths: paths, initial: i),
           transitionsBuilder: (_, a, _, c) => FadeTransition(opacity: a, child: c),
         )),
-        child: Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: const [
-              BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2))
-            ],
-          ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
           child: Image.file(File(paths[i]),
               fit: BoxFit.cover,
               cacheWidth: 300,
-              errorBuilder: (_, _, _) => const ColoredBox(
-                  color: AppColors.paperEdge,
-                  child: Icon(Icons.broken_image_outlined))),
+              errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFFD9CCAE))),
         ),
       ),
     );
@@ -328,7 +272,7 @@ class _FullscreenState extends State<_Fullscreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black.withValues(alpha: 0.94),
+      backgroundColor: AppColors.nightDeep.withValues(alpha: 0.96),
       body: Stack(
         children: [
           PageView.builder(
@@ -345,18 +289,17 @@ class _FullscreenState extends State<_Fullscreen> {
           ),
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Close',
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
-                  ),
+                  RoundIconButton(AppIconName.close,
+                      semanticLabel: context.tr('common.close'),
+                      onPressed: () => Navigator.pop(context)),
                   const Spacer(),
-                  Text('${_i + 1} / ${widget.paths.length}',
-                      style: PaperType.label(size: 13, color: Colors.white, spacing: 2)),
-                  const SizedBox(width: 12),
+                  Text(
+                      context.tr('stamp.detail.photoOf',
+                          args: {'n': _i + 1, 'total': widget.paths.length}),
+                      style: AppType.mono(12, color: AppColors.onNight, spacing: 2)),
                 ],
               ),
             ),

@@ -23,6 +23,7 @@ class Countries {
           (m['code'] as String).toUpperCase(),
           m['name'] as String,
           flagFor(m['code'] as String),
+          m['continent'] as String?,
         ),
     ]..sort((a, b) => _fold(a.name).compareTo(_fold(b.name)));
     _byCode = {for (final c in countries) c.code: c};
@@ -36,6 +37,9 @@ class Countries {
 
   /// Returns null if not loaded yet or unknown.
   static Country? byCode(String code) => _byCode[code.toUpperCase()];
+
+  /// Continent name for an alpha-2 code (null if unknown / not loaded).
+  static String? continentOf(String code) => _byCode[code.toUpperCase()]?.continent;
 
   /// Regional-indicator flag emoji for an alpha-2 code.
   static String flagFor(String code) {

@@ -1,25 +1,170 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../data/passport_store.dart';
 import '../theme/tokens.dart';
+import 'table/table_painters.dart';
+import 'ui/night_backdrop.dart';
 
-/// Green self-healing cutting mat: grid, numbered rulers, grain and
-/// dappled leaf shadows. Reusable behind any screen.
+/// Optional dev override: --dart-define=TABLE_THEME=0|1|2
+const int _themeOverride = int.fromEnvironment('TABLE_THEME', defaultValue: -1);
+
+/// The table surface behind every screen. Reads the selected theme
+/// (walnut desk / night flight / cutting mat) from the store and cross-fades
+/// between themes. [theme] forces a theme (used for live previews).
 class MatBackground extends StatelessWidget {
   final Widget? child;
   final bool leafShadows;
-  const MatBackground({super.key, this.child, this.leafShadows = true});
+  final int? theme;
+  const MatBackground({super.key, this.child, this.leafShadows = true, this.theme});
+
+  static int _selected(BuildContext context) {
+    if (_themeOverride >= 0) return _themeOverride.clamp(0, 2);
+    try {
+      return context.select<PassportStore, int>((s) => s.profile.tableTheme);
+    } catch (_) {
+      return TableThemes.defaultTheme;
+    }
+  }
+
+  static Widget _fade(Widget child, int current) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 700),
+      switchInCurve: Curves.easeInOut,
+      layoutBuilder: (cur, prev) =>
+          Stack(fit: StackFit.expand, children: [...prev, ?cur]),
+      transitionBuilder: (c, a) => c.key == ValueKey(current)
+          ? FadeTransition(opacity: a, child: c)
+          : c,
+      child: KeyedSubtree(key: ValueKey(current), child: child),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final t = (theme ?? _selected(context)).clamp(0, 2);
     return Stack(
       fit: StackFit.expand,
       children: [
-        const RepaintBoundary(
-          child: CustomPaint(painter: _MatPainter(), isComplex: true),
-        ),
+        _fade(TableBackdrop(theme: t), t),
         ?child,
-        if (leafShadows) const IgnorePointer(child: LeafShadowOverlay()),
+        if (leafShadows)
+          IgnorePointer(child: _fade(TableLights(theme: t), t)),
       ],
+    );
+  }
+}
+
+Widget _oversize(Widget child) => FractionallySizedBox(
+    widthFactor: 1.3, heightFactor: 1.2, child: child);
+
+Widget _paintLayer(CustomPainter p) => RepaintBoundary(
+    child: CustomPaint(painter: p, isComplex: true, size: Size.infinite));
+
+/// Static-plus-slowly-moving surface layer under the content.
+class TableBackdrop extends StatelessWidget {
+  final int theme;
+  final bool animate;
+  const TableBackdrop({super.key, required this.theme, this.animate = true});
+
+  @override
+  Widget build(BuildContext context) {
+    switch (theme) {
+      case TableThemes.night:
+        // Redesign (Round 7): navy glow + blueprint grid + sparse stars.
+        return NightBackdrop(animate: animate);
+      case TableThemes.mat:
+        return _paintLayer(const _MatPainter());
+      default:
+        return _paintLayer(const WalnutPainter());
+    }
+  }
+}
+
+/// Light and shadow laid over the content (blind light, cloud shadows,
+/// leaf shadows).
+class TableLights extends StatelessWidget {
+  final int theme;
+  final bool animate;
+  const TableLights({super.key, required this.theme, this.animate = true});
+
+  @override
+  Widget build(BuildContext context) {
+    switch (theme) {
+      case TableThemes.night:
+        return const SizedBox.shrink(); // clean night: no cloud shadows over content
+      case TableThemes.mat:
+        return const LeafShadowOverlay();
+      default:
+        return Stack(fit: StackFit.expand, children: [
+          _Drift(
+            animate: animate,
+            seconds: 26,
+            builder: (c, t, ch) => Transform.translate(
+                offset: Offset((t - 0.5) * 44, (t - 0.5) * -34), child: ch),
+            child: _oversize(_paintLayer(const BlindLightPainter())),
+          ),
+          _Drift(
+            animate: animate,
+            seconds: 19,
+            builder: (c, t, ch) => DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment.lerp(
+                      const Alignment(0.55, 0.15), const Alignment(0.1, 0.55), t)!,
+                  radius: 0.85,
+                  colors: [
+                    const Color(0xFFFFD9A0).withValues(alpha: 0.13),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ]);
+    }
+  }
+}
+
+/// Owns a slow looping controller and feeds t in 0..1 (eased) to a builder.
+class _Drift extends StatefulWidget {
+  final bool animate;
+  final int seconds;
+  final Widget Function(BuildContext, double, Widget?) builder;
+  final Widget? child;
+  const _Drift(
+      {required this.animate,
+      required this.seconds,
+      required this.builder,
+      this.child});
+
+  @override
+  State<_Drift> createState() => _DriftState();
+}
+
+class _DriftState extends State<_Drift> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: Duration(seconds: widget.seconds), value: 0.5);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) _c.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (c, child) => widget.builder(
+          c, Curves.easeInOut.transform(_c.value), child),
     );
   }
 }
@@ -42,8 +187,6 @@ class LeafShadowOverlay extends StatelessWidget {
   }
 }
 
-const double _cell = 26;
-const double _ruler = 20;
 
 class _MatPainter extends CustomPainter {
   const _MatPainter();
@@ -51,6 +194,9 @@ class _MatPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
+    final sc = size.shortestSide < 220 ? 0.4 : 1.0;
+    final cellSz = 26 * sc;
+    final rulerSz = 20 * sc;
     canvas.drawRect(
       rect,
       Paint()
@@ -83,39 +229,39 @@ class _MatPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: 0.34)
       ..strokeWidth = 1.2;
     var i = 0;
-    for (var x = _ruler; x < size.width; x += _cell, i++) {
-      canvas.drawLine(Offset(x, _ruler), Offset(x, size.height),
+    for (var x = rulerSz; x < size.width; x += cellSz, i++) {
+      canvas.drawLine(Offset(x, rulerSz), Offset(x, size.height),
           i % 5 == 0 ? major : minor);
     }
     i = 0;
-    for (var y = _ruler; y < size.height; y += _cell, i++) {
-      canvas.drawLine(Offset(_ruler, y), Offset(size.width, y),
+    for (var y = rulerSz; y < size.height; y += cellSz, i++) {
+      canvas.drawLine(Offset(rulerSz, y), Offset(size.width, y),
           i % 5 == 0 ? major : minor);
     }
 
     // Rulers
     final band = Paint()..color = AppColors.matDeep.withValues(alpha: 0.55);
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, _ruler), band);
-    canvas.drawRect(Rect.fromLTWH(0, 0, _ruler, size.height), band);
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, rulerSz), band);
+    canvas.drawRect(Rect.fromLTWH(0, 0, rulerSz, size.height), band);
     final tick = Paint()
       ..color = Colors.white.withValues(alpha: 0.75)
       ..strokeWidth = 1;
     final style = TextStyle(
       color: Colors.white.withValues(alpha: 0.8),
-      fontSize: 8,
+      fontSize: 8 * sc,
       fontWeight: FontWeight.w600,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     i = 0;
-    for (var x = _ruler; x < size.width; x += _cell, i++) {
+    for (var x = rulerSz; x < size.width; x += cellSz, i++) {
       final long = i % 5 == 0;
-      canvas.drawLine(Offset(x, _ruler), Offset(x, _ruler - (long ? 9 : 5)), tick);
+      canvas.drawLine(Offset(x, rulerSz), Offset(x, rulerSz - (long ? 9 : 5)), tick);
       if (long) _text(canvas, '${i * 2}', Offset(x + 2, 2), style);
     }
     i = 0;
-    for (var y = _ruler; y < size.height; y += _cell, i++) {
+    for (var y = rulerSz; y < size.height; y += cellSz, i++) {
       final long = i % 5 == 0;
-      canvas.drawLine(Offset(_ruler, y), Offset(_ruler - (long ? 9 : 5), y), tick);
+      canvas.drawLine(Offset(rulerSz, y), Offset(rulerSz - (long ? 9 : 5), y), tick);
       if (long && i > 0) {
         canvas.save();
         canvas.translate(2, y + 2);

@@ -1,26 +1,46 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'data/cities.dart';
 import 'data/countries.dart';
 import 'data/passport_store.dart';
+import 'data/passport_stats.dart';
 import 'data/passport_store_impl.dart';
+import 'l10n/l10n.dart';
+import 'theme/app_theme.dart';
+import 'theme/type.dart';
 import 'screens/cover_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/pages_screen.dart';
+import 'widgets/dot_map.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-  ));
+  SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+    ),
+  );
   final store = PassportStoreImpl();
-  await Future.wait([store.load(), Countries.ensureLoaded()]);
-  runApp(ChangeNotifierProvider<PassportStore>.value(
-    value: store,
-    child: const TravelPassportApp(),
-  ));
+  await Future.wait([
+    store.load(),
+    Countries.ensureLoaded(),
+    Cities.ensureLoaded(),
+    PassportStats.ensureLoaded(),
+    initL10nDates(),
+    AppType.preload().catchError((_) {}),
+    LandMask.load().then((_) {}, onError: (_) {}),
+  ]);
+  runApp(
+    ChangeNotifierProvider<PassportStore>.value(
+      value: store,
+      child: const TravelPassportApp(),
+    ),
+  );
 }
 
 class TravelPassportApp extends StatelessWidget {
@@ -28,26 +48,54 @@ class TravelPassportApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Travel Passport',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF2B3A8C),
-        scaffoldBackgroundColor: const Color(0xFF3E9E6E),
+    final language = context.select<PassportStore, String>(
+      (s) => s.profile.language,
+    );
+    return L10nRoot(
+      language: language,
+      builder: (context, lang) => MaterialApp(
+        title: 'Not At Home',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.dark,
+        locale: Locale(lang),
+        supportedLocales: const [Locale('es'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: const _OnboardingGate(),
       ),
-      home: Builder(
-        builder: (context) => CoverScreen(
-          onOpen: () => Navigator.of(context).push(PageRouteBuilder(
-            transitionDuration: const Duration(milliseconds: 650),
-            reverseTransitionDuration: const Duration(milliseconds: 450),
-            pageBuilder: (_, _, _) => const PagesScreen(),
-            transitionsBuilder: (_, a, _, child) =>
-                FadeTransition(opacity: a, child: child),
-          )),
-        ),
-      ),
+    );
+  }
+}
+
+/// Shows onboarding on first launch, then fades to the cover.
+class _OnboardingGate extends StatelessWidget {
+  const _OnboardingGate();
+
+  @override
+  Widget build(BuildContext context) {
+    final onboarded = context.select<PassportStore, bool>(
+      (s) => s.profile.onboarded,
+    );
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 700),
+      child: onboarded
+          ? Builder(
+              key: const ValueKey('cover'),
+              builder: (context) => CoverScreen(
+                onOpen: () => Navigator.of(context).push(
+                  PageRouteBuilder(
+                    // No fade: the passport itself swings open (PagesScreen).
+                    transitionDuration: Duration.zero,
+                    reverseTransitionDuration: Duration.zero,
+                    pageBuilder: (_, _, _) => const PagesScreen(),
+                  ),
+                ),
+              ),
+            )
+          : const OnboardingScreen(key: ValueKey('onboarding')),
     );
   }
 }

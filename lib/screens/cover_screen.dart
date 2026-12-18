@@ -1,10 +1,17 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../data/passport_stats.dart';
 import '../data/passport_store.dart';
 import '../widgets/leather_cover.dart';
 import '../widgets/mat_background.dart';
+import '../widgets/ui/ui.dart';
 import 'cover_editor_screen.dart';
+import 'map_screen.dart';
+import 'pages/book_data.dart';
+import 'share_screen.dart';
 
 class CoverScreen extends StatefulWidget {
   final VoidCallback onOpen;
@@ -17,8 +24,22 @@ class CoverScreen extends StatefulWidget {
 class _CoverScreenState extends State<CoverScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _idle = AnimationController(
-      vsync: this, duration: const Duration(seconds: 6))
-    ..repeat(reverse: true);
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  )..repeat(reverse: true);
+
+  @override
+  void initState() {
+    super.initState();
+    IssuedAt.ensure();
+    PassportStats.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
+    // Debug aid: --dart-define=DEBUG_PAGE=n jumps straight into the open book.
+    if (const int.fromEnvironment('DEBUG_PAGE', defaultValue: -1) >= 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onOpen());
+    }
+  }
 
   @override
   void dispose() {
@@ -26,18 +47,69 @@ class _CoverScreenState extends State<CoverScreen>
     super.dispose();
   }
 
+  void _push(Widget w) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<PassportStore>();
+    final stats = PassportStats.from(store);
+    final profile = store.profile;
+    final theme = profile.tableTheme.clamp(0, TableThemes.names.length - 1);
+    final caption = '${TableThemes.names[theme]} · ${profile.year}'
+        .toUpperCase();
+    final last = stats.lastTrip;
+    final routeTo = last == null
+        ? null
+        : LeatherCover.codeOf(
+            (last.city?.trim().isNotEmpty ?? false) ? last.city! : last.place,
+          );
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.night,
       body: MatBackground(
+        leafShadows: false,
         child: SafeArea(
-          child: Stack(
+          child: Column(
             children: [
-              Positioned.fill(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+                child: Row(
+                  children: [
+                    RoundIconButton(
+                      AppIconName.globe,
+                      semanticLabel: context.tr('book.nav.globe'),
+                      onPressed: () => _push(const MapScreen()),
+                    ),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          caption,
+                          style: AppType.mono(
+                            11,
+                            color: AppColors.onNightMuted,
+                            spacing: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    RoundIconButton(
+                      AppIconName.settings,
+                      semanticLabel: context.tr('book.nav.settings'),
+                      onPressed: () => _push(const CoverEditorScreen()),
+                    ),
+                    const SizedBox(width: 8),
+                    RoundIconButton(
+                      AppIconName.share,
+                      semanticLabel: context.tr('book.nav.share'),
+                      onPressed: () => _push(const ShareScreen()),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 28, 12, 56),
+                  padding: const EdgeInsets.only(top: 6),
                   child: AnimatedBuilder(
                     animation: _idle,
                     builder: (context, child) {
@@ -58,28 +130,32 @@ class _CoverScreenState extends State<CoverScreen>
                       onTap: widget.onOpen,
                       child: Semantics(
                         button: true,
-                        label: 'Open passport',
+                        label: context.tr('book.cover.openAria'),
                         child: Hero(
                           tag: 'passport-book',
-                          child: LeatherCover(profile: store.profile),
+                          child: LeatherCover(
+                            profile: profile,
+                            stampCount: stats.tripCount,
+                            routeTo: routeTo,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-              Positioned(
-                right: 12,
-                bottom: 8,
-                child: _RoundButton(
-                  icon: Icons.edit_outlined,
-                  tooltip: 'Edit cover',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => const CoverEditorScreen()),
-                  ),
+              _StatsTrio(stats: stats),
+              const SizedBox(height: 14),
+              IntrinsicWidth(
+                child: PillButton(
+                  context.tr('book.cover.open'),
+                  variant: PillVariant.cream,
+                  fullWidth: false,
+                  trailingIcon: AppIconName.forward,
+                  onPressed: widget.onOpen,
                 ),
               ),
+              const SizedBox(height: 22),
             ],
           ),
         ),
@@ -88,23 +164,34 @@ class _CoverScreenState extends State<CoverScreen>
   }
 }
 
-class _RoundButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onPressed;
-  const _RoundButton(
-      {required this.icon, required this.tooltip, required this.onPressed});
+class _StatsTrio extends StatelessWidget {
+  final PassportStats stats;
+  const _StatsTrio({required this.stats});
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.35),
-      shape: const CircleBorder(),
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: Icon(icon, color: Colors.white, size: 22),
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+    Widget item(int n, String key) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$n', style: AppType.display(26, color: AppColors.onNight)),
+        const SizedBox(height: 2),
+        Text(
+          context.tr(key, count: n),
+          style: AppType.mono(10, color: AppColors.onNightMuted, spacing: 1.5),
+        ),
+      ],
+    );
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          item(stats.countryCount, 'book.cover.countries'),
+          const SizedBox(width: 28),
+          item(stats.tripCount, 'book.cover.stamps'),
+          const SizedBox(width: 28),
+          item(stats.continentCount, 'book.cover.continents'),
+        ],
       ),
     );
   }

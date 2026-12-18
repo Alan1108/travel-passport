@@ -2,12 +2,13 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
+import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../theme/tokens.dart';
-import 'paper_sheet.dart';
+import '../theme/type.dart';
+import 'paper_sheet.dart' show paintDashed;
+import 'ui/app_icons.dart';
 
 int stampHash(String s) {
   var h = 0x811C9DC5;
@@ -18,7 +19,67 @@ int stampHash(String s) {
   return h;
 }
 
-const _inks = [AppColors.ink, AppColors.inkRed, AppColors.inkGreen, AppColors.inkPurple];
+/// Ink palette shared by every stamp: 0 red, 1 navy, 2 green, 3 purple.
+const kStampInks = [
+  AppColors.stampRed,
+  AppColors.ink,
+  AppColors.inkGreen,
+  AppColors.inkPurple,
+];
+
+/// Ink used for [t]: its inkIndex, or a stable pick derived from its id.
+Color stampInkFor(Trip t) => kStampInks[
+    (t.inkIndex ?? stampHash(t.id) % kStampInks.length).clamp(0, 3)];
+
+/// Display form of a stored tag: '#playa'. Suggested tags are stored in
+/// English ("Beach") and shown in the current language.
+String tagLabel(BuildContext context, String tag) {
+  final key = 'stamp.tag.${tag.toLowerCase().replaceFirst(RegExp(r'^#+'), '')}';
+  final t = context.tr(key);
+  final base = (t == key ? tag : t).replaceFirst(RegExp(r'^#+'), '');
+  return '#${base.toLowerCase().replaceAll(' ', '')}';
+}
+
+/// Localised words and dates a stamp prints (the painter has no context).
+class StampLabels {
+  final String entry, arrival, departure;
+  final String dateLong; // 04 ABR 2026
+  final String dateShort; // 04 ABR
+  final String monthYear; // ABR 26
+  const StampLabels({
+    this.entry = 'ENTRADA',
+    this.arrival = 'LLEGADA',
+    this.departure = 'SALIDA',
+    this.dateLong = '',
+    this.dateShort = '',
+    this.monthYear = '',
+  });
+
+  static String _dd(DateTime d) => d.day.toString().padLeft(2, '0');
+
+  factory StampLabels.of(BuildContext context, Trip t) => StampLabels(
+        entry: context.tr('stamp.entry').toUpperCase(),
+        arrival: context.tr('stamp.arrival').toUpperCase(),
+        departure: context.tr('stamp.departure').toUpperCase(),
+        dateLong: '${_dd(t.date)} ${context.monthShort(t.date.month)} ${t.date.year}',
+        dateShort: '${_dd(t.date)} ${context.monthShort(t.date.month)}',
+        monthYear:
+            '${context.monthShort(t.date.month)} ${(t.date.year % 100).toString().padLeft(2, '0')}',
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is StampLabels &&
+      other.entry == entry &&
+      other.arrival == arrival &&
+      other.departure == departure &&
+      other.dateLong == dateLong &&
+      other.dateShort == dateShort &&
+      other.monthYear == monthYear;
+
+  @override
+  int get hashCode => Object.hash(entry, arrival, departure, dateLong, dateShort, monthYear);
+}
 
 /// A trip rendered as a rubber-ink stamp.
 class StampWidget extends StatefulWidget {
@@ -29,6 +90,9 @@ class StampWidget extends StatefulWidget {
 
   /// Trip ids whose entrance animation already played this session.
   static final Set<String> _seen = {};
+
+  /// Lets [id] play its thunk entrance again (used when a stamp is re-saved).
+  static void forget(String id) => _seen.remove(id);
 
   @override
   State<StampWidget> createState() => _StampWidgetState();
@@ -56,9 +120,14 @@ class _StampWidgetState extends State<StampWidget> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     final t = widget.trip;
-    Widget paint(double spread) => CustomPaint(
-          size: Size.square(widget.size),
-          painter: StampPainter(t, spread: spread),
+    final labels = StampLabels.of(context, t);
+    Widget paint(double spread) => RepaintBoundary(
+          child: CustomPaint(
+            size: Size.square(widget.size),
+            isComplex: true,
+            willChange: false,
+            painter: StampPainter(t, labels: labels, spread: spread),
+          ),
         );
     final rotated = _c == null
         ? Transform.rotate(angle: t.stampRotation, child: paint(0))
@@ -85,18 +154,66 @@ class _StampWidgetState extends State<StampWidget> with SingleTickerProviderStat
   }
 }
 
-class _Ln {
-  final String text;
-  final double size; // fraction of stamp size
-  final bool stars;
-  final double ls;
-  const _Ln(this.text, this.size, {this.stars = false, this.ls = 0.6});
+/// Dashed "+ SELLO" slot where a stamp has not been placed yet.
+class EmptyStampSlot extends StatelessWidget {
+  final double size;
+  final VoidCallback? onTap;
+  const EmptyStampSlot({super.key, this.size = 96, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.ink.withValues(alpha: 0.67);
+    final slot = SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _SlotPainter(AppColors.ink.withValues(alpha: 0.33)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AppIcon(AppIconName.add, size: size * 0.23, color: c),
+            SizedBox(height: size * 0.04),
+            Text(context.tr('stamp.slot'),
+                style: AppType.mono(size * 0.094, color: c, spacing: 1.5)),
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) return slot;
+    return Semantics(
+      button: true,
+      label: context.tr('stamp.slot.semantics'),
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: slot),
+    );
+  }
+}
+
+class _SlotPainter extends CustomPainter {
+  final Color color;
+  const _SlotPainter(this.color);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Path()..addOval((Offset.zero & size).deflate(1));
+    paintDashed(
+        canvas,
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = color,
+        5,
+        4);
+  }
+
+  @override
+  bool shouldRepaint(_SlotPainter o) => o.color != color;
 }
 
 class StampPainter extends CustomPainter {
   final Trip trip;
+  final StampLabels labels;
   final double spread;
-  StampPainter(this.trip, {this.spread = 0});
+  StampPainter(this.trip, {this.labels = const StampLabels(), this.spread = 0});
 
   late double s;
   late Color ink;
@@ -106,7 +223,7 @@ class StampPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     s = size.shortestSide;
     final h = stampHash(trip.id);
-    ink = _inks[h % _inks.length];
+    ink = stampInkFor(trip);
     sw = 1 + spread * 0.5;
     final bounds = Offset.zero & size;
 
@@ -118,7 +235,7 @@ class StampPainter extends CustomPainter {
       canvas.restore();
     }
 
-    canvas.saveLayer(bounds, Paint()..color = const Color(0xD9000000));
+    canvas.saveLayer(bounds, Paint()..color = const Color(0xE0000000));
     _body(canvas, h);
     _distress(canvas, Random(h));
     canvas.restore();
@@ -133,7 +250,7 @@ class StampPainter extends CustomPainter {
     // Patches of thin ink where the rubber didn't press evenly.
     final thin = Paint()
       ..blendMode = BlendMode.dstOut
-      ..color = Colors.black.withValues(alpha: 0.35)
+      ..color = Colors.black.withValues(alpha: 0.3)
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.02);
     for (var i = 0; i < 3; i++) {
       canvas.drawOval(
@@ -155,81 +272,46 @@ class StampPainter extends CustomPainter {
     }
   }
 
-  Paint _stroke(double w) => Paint()
+  // ---- helpers ---------------------------------------------------------------
+
+  Paint _stroke(double w, [Color? c]) => Paint()
     ..style = PaintingStyle.stroke
-    ..color = ink
-    ..strokeWidth = w * s * sw
+    ..color = c ?? ink
+    ..strokeWidth = w * sw
     ..strokeJoin = StrokeJoin.round;
 
-  TextPainter _tp(String t, double fs, {double ls = 0.6, double? maxW}) {
-    TextPainter mk(double f) => TextPainter(
-          text: TextSpan(
-              text: t,
-              style: GoogleFonts.specialElite(
-                  color: ink, fontSize: f, letterSpacing: ls * f / 10, height: 1)),
+  /// Lays text out at [style], shrinking to fit [maxW].
+  TextPainter _t(String text, TextStyle style, {double? maxW}) {
+    TextPainter mk(TextStyle st) => TextPainter(
+          text: TextSpan(text: text, style: st),
           textDirection: ui.TextDirection.ltr,
+          maxLines: 1,
         )..layout();
-    var tp = mk(fs);
-    if (maxW != null && tp.width > maxW) tp = mk(fs * maxW / tp.width);
+    var tp = mk(style);
+    if (maxW != null && tp.width > maxW) {
+      tp = mk(style.copyWith(
+          fontSize: style.fontSize! * maxW / tp.width,
+          letterSpacing: (style.letterSpacing ?? 0) * maxW / tp.width));
+    }
     return tp;
   }
 
-  String get _place => trip.place.toUpperCase();
-  String get _date => DateFormat('dd MMM yyyy').format(trip.date).toUpperCase();
+  TextPainter _disp(String t, double px, {double? maxW}) =>
+      _t(t.toUpperCase(), AppType.display(px, color: ink, spacing: 0.4, height: 1.0), maxW: maxW);
+  TextPainter _mono(String t, double px, {double ls = 0, double? maxW}) =>
+      _t(t, AppType.mono(px, color: ink, spacing: ls, height: 1.0), maxW: maxW);
 
-  void _body(Canvas canvas, int h) {
-    switch (trip.stampStyle.abs() % 6) {
-      case 0:
-        _circle(canvas);
-      case 1:
-        _roundRect(canvas);
-      case 2:
-        _octagon(canvas);
-      case 3:
-        _oval(canvas);
-      case 4:
-        _arrival(canvas, h);
-      default:
-        _ticket(canvas, h);
-    }
-  }
+  String get _place => trip.place;
+  bool get _hasCity => trip.city != null && trip.city!.trim().isNotEmpty;
+  String get _title => (_hasCity ? trip.city! : trip.place);
 
-  // ---- layout helpers -----------------------------------------------------
-
-  void _lines(Canvas canvas, Rect r, List<_Ln> ls) {
-    final items = <Object>[];
-    var total = 0.0;
-    final gap = s * 0.022;
-    for (final l in ls) {
-      if (l.stars) {
-        items.add(l);
-        total += l.size * s;
-      } else {
-        final tp = _tp(l.text, l.size * s, ls: l.ls, maxW: r.width);
-        items.add(tp);
-        total += tp.height;
-      }
-    }
-    total += gap * (ls.length - 1);
-    var y = r.center.dy - total / 2;
-    for (final it in items) {
-      if (it is TextPainter) {
-        it.paint(canvas, Offset(r.center.dx - it.width / 2, y));
-        y += it.height + gap;
-      } else {
-        final l = it as _Ln;
-        _starRow(canvas, Offset(r.center.dx, y + l.size * s / 2), l.size * s / 2);
-        y += l.size * s + gap;
-      }
-    }
-  }
-
-  void _starRow(Canvas canvas, Offset c, double rad) {
+  /// Stars filled for the rating, centred on [c].
+  void _stars(Canvas canvas, Offset c, double rad, {Color? color, bool left = false}) {
     final n = trip.rating.clamp(0, 5);
     if (n == 0) return;
-    final step = rad * 2.5;
-    final x0 = c.dx - (n - 1) * step / 2;
-    final fill = Paint()..color = ink;
+    final step = rad * 2.6;
+    final x0 = left ? c.dx + rad : c.dx - (n - 1) * step / 2;
+    final fill = Paint()..color = color ?? ink;
     for (var i = 0; i < n; i++) {
       final p = Path();
       final o = Offset(x0 + i * step, c.dy);
@@ -243,192 +325,320 @@ class StampPainter extends CustomPainter {
     }
   }
 
-  List<_Ln> _standard({double place = 0.125}) => [
-        _Ln(_place, place, ls: 1.2),
-        if (trip.city != null && trip.city!.trim().isNotEmpty)
-          _Ln(trip.city!.toUpperCase(), 0.07),
-        _Ln(_date, 0.075),
-        if (trip.rating > 0) const _Ln('', 0.06, stars: true),
-      ];
-
-  void _arcText(Canvas canvas, String text, double radius, bool bottom, double fs) {
-    final c = Offset(s / 2, s / 2);
-    var tps = [for (final ch in text.characters) _tp(ch, fs, ls: 0)];
-    final sp = fs * 0.12;
-    double total() => tps.fold(0.0, (a, t) => a + t.width + sp) - sp;
-    final maxArc = pi * 1.15 * radius;
-    if (total() > maxArc) {
-      final f = fs * maxArc / total();
-      tps = [for (final ch in text.characters) _tp(ch, f, ls: 0)];
+  /// Centred column: text painters and an optional star row (null entry).
+  void _column(Canvas canvas, Offset center, List<TextPainter?> items,
+      {required double gap, required double starRad}) {
+    var total = 0.0;
+    for (final it in items) {
+      total += it?.height ?? starRad * 2;
     }
-    final tot = total();
-    var pos = -tot / 2;
-    for (final tp in tps) {
-      final mid = pos + tp.width / 2;
-      final ang = mid / radius;
-      canvas.save();
-      if (!bottom) {
-        final a = -pi / 2 + ang;
-        canvas.translate(c.dx + cos(a) * radius, c.dy + sin(a) * radius);
-        canvas.rotate(a + pi / 2);
-        tp.paint(canvas, Offset(-tp.width / 2, -tp.height));
+    total += gap * (items.length - 1);
+    var y = center.dy - total / 2;
+    for (final it in items) {
+      if (it != null) {
+        it.paint(canvas, Offset(center.dx - it.width / 2, y));
+        y += it.height + gap;
       } else {
-        final a = pi / 2 - ang;
-        canvas.translate(c.dx + cos(a) * radius, c.dy + sin(a) * radius);
-        canvas.rotate(a - pi / 2);
-        tp.paint(canvas, Offset(-tp.width / 2, 0));
+        _stars(canvas, Offset(center.dx, y + starRad), starRad);
+        y += starRad * 2 + gap;
       }
-      canvas.restore();
-      pos += tp.width + sp;
     }
   }
 
-  // ---- styles ---------------------------------------------------------------
+  void _body(Canvas canvas, int h) {
+    if (trip.flagStamp && trip.countryCode != null) {
+      _flagCard(canvas);
+      return;
+    }
+    switch (trip.stampStyle.abs() % 6) {
+      case 0:
+        _circle(canvas, labels.entry, dashedInner: false);
+      case 1:
+        _rect(canvas, h.isOdd ? labels.departure : labels.arrival);
+      case 2:
+        _diamond(canvas);
+      case 3:
+        _pill(canvas);
+      case 4:
+        _circle(canvas, labels.departure, dashedInner: true);
+      default:
+        _ticket(canvas, h);
+    }
+  }
 
-  void _circle(Canvas canvas) {
+  static String _flagEmoji(String code) => String.fromCharCodes(
+      code.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 0x41));
+
+  // ---- styles -------------------------------------------------------------------
+
+  /// Mock: 124px double-ring circle, ENTRADA / CITY / date / stars.
+  void _circle(Canvas canvas, String word, {required bool dashedInner}) {
+    final d = s * 0.94;
+    final k = d / 124;
     final c = Offset(s / 2, s / 2);
-    canvas.drawCircle(c, s * 0.47, _stroke(0.028));
-    canvas.drawCircle(c, s * 0.405, _stroke(0.01));
-    canvas.drawCircle(c, s * 0.215, _stroke(0.008));
-    _arcText(canvas, _place, s * 0.255, false, s * 0.085);
-    final city = (trip.city != null && trip.city!.trim().isNotEmpty)
-        ? trip.city!.toUpperCase()
-        : 'ENTRY';
-    _arcText(canvas, city, s * 0.25, true, s * 0.065);
-    final dot = Paint()..color = ink;
-    canvas.drawCircle(Offset(s * 0.5 - s * 0.31, s / 2), s * 0.011, dot);
-    canvas.drawCircle(Offset(s * 0.5 + s * 0.31, s / 2), s * 0.011, dot);
-    final d = DateFormat('dd MMM').format(trip.date).toUpperCase();
-    _lines(canvas, Rect.fromCenter(center: c, width: s * 0.36, height: s * 0.34), [
-      _Ln(d, 0.075),
-      _Ln('${trip.date.year}', 0.07),
-      if (trip.rating > 0) const _Ln('', 0.045, stars: true),
-    ]);
-  }
-
-  void _roundRect(Canvas canvas) {
-    final r = RRect.fromRectAndRadius(
-        Rect.fromLTWH(s * 0.04, s * 0.2, s * 0.92, s * 0.6), Radius.circular(s * 0.08));
-    canvas.drawRRect(r, _stroke(0.028));
-    canvas.drawRRect(r.deflate(s * 0.04), _stroke(0.009));
-    _lines(canvas, r.deflate(s * 0.075).outerRect, _standard());
-  }
-
-  void _octagon(Canvas canvas) {
-    Path oct(double rad) {
-      final p = Path();
-      for (var i = 0; i < 8; i++) {
-        final a = pi / 8 + i * pi / 4;
-        final pt = Offset(s / 2 + cos(a) * rad, s / 2 + sin(a) * rad);
-        i == 0 ? p.moveTo(pt.dx, pt.dy) : p.lineTo(pt.dx, pt.dy);
-      }
-      return p..close();
-    }
-
-    canvas.drawPath(oct(s * 0.51), _stroke(0.03));
-    canvas.drawPath(oct(s * 0.44), _stroke(0.009));
-    _lines(canvas, Rect.fromCenter(center: Offset(s / 2, s / 2), width: s * 0.66, height: s * 0.5),
-        _standard(place: 0.11));
-  }
-
-  void _oval(Canvas canvas) {
-    final r = Rect.fromLTWH(s * 0.03, s * 0.17, s * 0.94, s * 0.66);
-    canvas.drawOval(r, _stroke(0.026));
-    canvas.drawOval(r.deflate(s * 0.04), _stroke(0.009));
-    _lines(canvas, Rect.fromCenter(center: r.center, width: s * 0.6, height: s * 0.34),
-        _standard(place: 0.11));
-  }
-
-  void _arrival(Canvas canvas, int h) {
-    final departure = h.isOdd;
-    final r = Rect.fromLTWH(s * 0.03, s * 0.2, s * 0.94, s * 0.6);
-    canvas.drawRect(r, _stroke(0.03));
-    canvas.drawRect(r.deflate(s * 0.035), _stroke(0.008));
-    // Label band with arrow.
-    final label = _tp(departure ? 'DEPARTURE' : 'ARRIVAL', s * 0.06, ls: 2.5);
-    final top = r.top + s * 0.075;
-    final aw = s * 0.2;
-    final total = label.width + s * 0.04 + aw;
-    final x0 = s / 2 - total / 2;
-    label.paint(canvas, Offset(x0, top));
-    final ay = top + label.height / 2;
-    final ax0 = x0 + label.width + s * 0.04;
-    final ar = _stroke(0.016)..strokeCap = StrokeCap.round;
-    final a = Path()
-      ..moveTo(ax0, ay)
-      ..lineTo(ax0 + aw, ay)
-      ..moveTo(ax0 + aw - s * 0.035, ay - s * 0.03)
-      ..lineTo(ax0 + aw, ay)
-      ..lineTo(ax0 + aw - s * 0.035, ay + s * 0.03);
-    if (departure) {
-      canvas.save();
-      canvas.translate(ax0 + aw / 2, ay);
-      canvas.scale(-1, 1);
-      canvas.translate(-(ax0 + aw / 2), -ay);
-      canvas.drawPath(a, ar);
-      canvas.restore();
+    final R = d / 2;
+    canvas.drawCircle(c, R - 1.5 * k, _stroke(3 * k));
+    final inner = _stroke(1.5 * k);
+    if (dashedInner) {
+      paintDashed(canvas, Path()..addOval(Rect.fromCircle(center: c, radius: R - 8.75 * k)),
+          inner, 4 * k, 3 * k);
     } else {
-      canvas.drawPath(a, ar);
+      canvas.drawCircle(c, R - 8.75 * k, inner);
     }
-    canvas.drawLine(Offset(r.left + s * 0.035, top + s * 0.08),
-        Offset(r.right - s * 0.035, top + s * 0.08), _stroke(0.008));
-    _lines(
+    final w = d * 0.66;
+    _column(
         canvas,
-        Rect.fromLTRB(r.left + s * 0.07, top + s * 0.1, r.right - s * 0.07, r.bottom - s * 0.05),
-        _standard(place: 0.105));
+        c,
+        [
+          _mono(word, 9 * k, ls: 2 * k, maxW: w),
+          _disp(_title, 26 * k, maxW: w),
+          _mono(labels.dateLong, 10 * k, maxW: w),
+          if (trip.rating > 0) null,
+        ],
+        gap: 2.5 * k,
+        starRad: 5 * k);
   }
 
+  /// Mock: 132x92 green-ish box, label + rule, city in Anton, place · date.
+  void _rect(Canvas canvas, String word) {
+    final w = s * 0.94, h = w * 92 / 132, k = w / 132;
+    final r = Rect.fromCenter(center: Offset(s / 2, s / 2), width: w, height: h);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(r.deflate(1.5 * k), Radius.circular(4 * k)), _stroke(3 * k));
+    final x0 = r.left + 10 * k, x1 = r.right - 10 * k;
+    var y = r.top + 8 * k;
+    final label = _mono(word, 9 * k, ls: 2 * k);
+    label.paint(canvas, Offset(x0, y));
+    final n = trip.rating.clamp(0, 5);
+    if (n > 0) {
+      final rad = 3.4 * k, step = rad * 2.6;
+      final sw0 = (n - 1) * step + rad * 2;
+      if (x0 + label.width + 8 * k < x1 - sw0) {
+        _stars(canvas, Offset(x1 - sw0, y + label.height / 2), rad, left: true);
+      }
+    }
+    y += label.height + 3 * k;
+    canvas.drawLine(Offset(x0, y), Offset(x1, y), _stroke(1.5 * k));
+    y += 4 * k;
+    final city = _disp(_title, 25 * k, maxW: x1 - x0);
+    city.paint(canvas, Offset(x0, y + 1 * k));
+    y += city.height + 6 * k;
+    final sub = _hasCity ? '${_place.toUpperCase()} · ${labels.dateShort}' : labels.dateLong;
+    _mono(sub, 10 * k, maxW: x1 - x0).paint(canvas, Offset(x0, y));
+  }
+
+  /// Flag card: bordered card, flag block on the left, city + country + date.
+  void _flagCard(Canvas canvas) {
+    final w = s * 0.94, h = w * 100 / 132, k = w / 132;
+    final r = Rect.fromCenter(center: Offset(s / 2, s / 2), width: w, height: h);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(r.deflate(1 * k), Radius.circular(4 * k)), _stroke(2 * k));
+    final blockW = 46 * k, blockH = h - 12 * k;
+    final bh = min(blockH, blockW * 0.72);
+    final block = Rect.fromLTWH(r.left + 6 * k, r.center.dy - bh / 2, blockW, bh);
+    // Flag glyph cropped into the block (the emoji is wider than tall).
+    canvas.save();
+    canvas.clipRect(block);
+    final fs = blockW * 1.02;
+    final tp = TextPainter(
+      text: TextSpan(text: _flagEmoji(trip.countryCode!), style: TextStyle(fontSize: fs, height: 1)),
+      textDirection: ui.TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(block.center.dx - tp.width / 2, block.center.dy - tp.height / 2));
+    canvas.restore();
+    canvas.drawRect(block, _stroke(1 * k));
+    final x0 = block.right + 9 * k, x1 = r.right - 7 * k;
+    final title = _disp(_title, 20 * k, maxW: x1 - x0);
+    final c1 = _hasCity ? _place.toUpperCase() : '';
+    final lines = [
+      title,
+      if (c1.isNotEmpty) _mono(c1, 9 * k, maxW: x1 - x0),
+      _mono(labels.dateLong, 9 * k, maxW: x1 - x0),
+    ];
+    var total = lines.fold<double>(0, (a, t) => a + t.height) + 3 * k * (lines.length - 1);
+    final star = trip.rating > 0 ? 9 * k : 0.0;
+    total += star == 0 ? 0 : star + 3 * k;
+    var y = r.center.dy - total / 2;
+    for (final l in lines) {
+      l.paint(canvas, Offset(x0, y));
+      y += l.height + 3 * k;
+    }
+    _stars(canvas, Offset(x0, y + star / 2), 4 * k, color: AppColors.stampRed, left: true);
+  }
+
+  /// Mock: square rotated 45deg, CITY in Anton, PLACE · MMM YY.
+  void _diamond(Canvas canvas) {
+    final a = s * 0.66;
+    final c = Offset(s / 2, s / 2);
+    final k = a / 116;
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(pi / 4);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset.zero, width: a - 3 * k, height: a - 3 * k),
+            Radius.circular(6 * k)),
+        _stroke(3 * k));
+    canvas.restore();
+    final w = a * 0.82;
+    _column(
+        canvas,
+        c,
+        [
+          _disp(_title, 22 * k * 1.15, maxW: w),
+          _mono(_hasCity ? '${_place.toUpperCase()} · ${labels.monthYear}' : labels.dateLong,
+              9 * k * 1.15,
+              maxW: w),
+          if (trip.rating > 0) null,
+        ],
+        gap: 3 * k,
+        starRad: 4.2 * k);
+  }
+
+  /// Mock: 150x76 pill with a double rule, city in Anton, place · date.
+  void _pill(Canvas canvas) {
+    final w = s * 0.94, h = w * 76 / 150, k = w / 150;
+    final r = Rect.fromCenter(center: Offset(s / 2, s / 2), width: w, height: h);
+    final rr = RRect.fromRectAndRadius(r.deflate(0.5 * k), Radius.circular(h / 2));
+    canvas.drawRRect(rr, _stroke(1.1 * k));
+    canvas.drawRRect(rr.deflate(2 * k), _stroke(1.1 * k));
+    canvas.drawRRect(rr.deflate(4 * k), _stroke(1.1 * k));
+    final iw = w * 0.74;
+    _column(
+        canvas,
+        r.center,
+        [
+          _disp(_title, 22 * k, maxW: iw),
+          _mono(
+              _hasCity ? '${_place.toUpperCase()} · ${labels.dateLong}' : labels.dateLong,
+              9 * k,
+              ls: 1.2 * k,
+              maxW: iw),
+          if (trip.rating > 0) null,
+        ],
+        gap: 3 * k,
+        starRad: 3.6 * k);
+  }
+
+  /// Perforated ticket with a numbered stub.
   void _ticket(Canvas canvas, int h) {
-    final r = Rect.fromLTWH(s * 0.03, s * 0.2, s * 0.94, s * 0.6);
-    final n = s * 0.05;
+    final w = s * 0.94, ht = w * 0.62, k = w / 150;
+    final r = Rect.fromCenter(center: Offset(s / 2, s / 2), width: w, height: ht).deflate(1.5 * k);
+    final n = 6 * k;
+    final cr = 5 * k;
     final p = Path()
-      ..moveTo(r.left + s * 0.04, r.top)
-      ..lineTo(r.right - s * 0.04, r.top)
-      ..quadraticBezierTo(r.right, r.top, r.right, r.top + s * 0.04)
+      ..moveTo(r.left + cr, r.top)
+      ..lineTo(r.right - cr, r.top)
+      ..quadraticBezierTo(r.right, r.top, r.right, r.top + cr)
       ..lineTo(r.right, r.center.dy - n)
-      ..arcToPoint(Offset(r.right, r.center.dy + n),
-          radius: Radius.circular(n), clockwise: false)
-      ..lineTo(r.right, r.bottom - s * 0.04)
-      ..quadraticBezierTo(r.right, r.bottom, r.right - s * 0.04, r.bottom)
-      ..lineTo(r.left + s * 0.04, r.bottom)
-      ..quadraticBezierTo(r.left, r.bottom, r.left, r.bottom - s * 0.04)
+      ..arcToPoint(Offset(r.right, r.center.dy + n), radius: Radius.circular(n), clockwise: false)
+      ..lineTo(r.right, r.bottom - cr)
+      ..quadraticBezierTo(r.right, r.bottom, r.right - cr, r.bottom)
+      ..lineTo(r.left + cr, r.bottom)
+      ..quadraticBezierTo(r.left, r.bottom, r.left, r.bottom - cr)
       ..lineTo(r.left, r.center.dy + n)
-      ..arcToPoint(Offset(r.left, r.center.dy - n),
-          radius: Radius.circular(n), clockwise: false)
-      ..lineTo(r.left, r.top + s * 0.04)
-      ..quadraticBezierTo(r.left, r.top, r.left + s * 0.04, r.top)
+      ..arcToPoint(Offset(r.left, r.center.dy - n), radius: Radius.circular(n), clockwise: false)
+      ..lineTo(r.left, r.top + cr)
+      ..quadraticBezierTo(r.left, r.top, r.left + cr, r.top)
       ..close();
-    final dp = _stroke(0.018)..strokeCap = StrokeCap.round;
-    paintDashed(canvas, p, dp, s * 0.05, s * 0.028);
-    final stubX = r.left + s * 0.2;
+    paintDashed(canvas, p, _stroke(2.4 * k)..strokeCap = StrokeCap.round, 6 * k, 3.4 * k);
+    final stubX = r.left + 26 * k;
     paintDashed(
         canvas,
         Path()
-          ..moveTo(stubX, r.top + s * 0.03)
-          ..lineTo(stubX, r.bottom - s * 0.03),
-        _stroke(0.008),
-        s * 0.02,
-        s * 0.016);
-    // Stub number, rotated.
-    final no = _tp('No ${(h % 9000 + 1000)}', s * 0.05, ls: 2);
+          ..moveTo(stubX, r.top + 4 * k)
+          ..lineTo(stubX, r.bottom - 4 * k),
+        _stroke(1.2 * k),
+        3 * k,
+        2.4 * k);
+    final no = _mono('No ${(h % 9000 + 1000)}', 7 * k, ls: 1.5 * k);
     canvas.save();
-    canvas.translate(r.left + s * 0.1, r.center.dy);
+    canvas.translate(r.left + 13 * k, r.center.dy);
     canvas.rotate(-pi / 2);
     no.paint(canvas, Offset(-no.width / 2, -no.height / 2));
     canvas.restore();
-    _lines(
+    final cx = (stubX + r.right) / 2;
+    final iw = r.right - stubX - 16 * k;
+    _column(
         canvas,
-        Rect.fromLTRB(stubX + s * 0.03, r.top + s * 0.06, r.right - s * 0.05, r.bottom - s * 0.06),
-        _standard(place: 0.1));
+        Offset(cx, r.center.dy),
+        [
+          _disp(_title, 24 * k, maxW: iw),
+          _mono(_hasCity ? _place.toUpperCase() : labels.dateLong, 9 * k, maxW: iw),
+          if (_hasCity) _mono(labels.dateLong, 9 * k, maxW: iw),
+          if (trip.rating > 0) null,
+        ],
+        gap: 3 * k,
+        starRad: 4 * k);
   }
 
   @override
   bool shouldRepaint(StampPainter old) =>
       old.spread != spread ||
+      old.labels != labels ||
       old.trip.id != trip.id ||
+      old.trip.inkIndex != trip.inkIndex ||
       old.trip.place != trip.place ||
       old.trip.city != trip.city ||
       old.trip.date != trip.date ||
       old.trip.rating != trip.rating ||
-      old.trip.stampStyle != trip.stampStyle;
+      old.trip.stampStyle != trip.stampStyle ||
+      old.trip.flagStamp != trip.flagStamp ||
+      old.trip.countryCode != trip.countryCode;
+}
+
+/// Five small stars, [rating] filled and the rest outlined.
+class StarRow extends StatelessWidget {
+  final int rating;
+  final double size;
+  final Color color;
+  final bool hollowRest;
+  const StarRow(this.rating,
+      {super.key, this.size = 10, this.color = AppColors.stampRed, this.hollowRest = true});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size(size * 5 + size * 0.35 * 4, size),
+        painter: _StarRowPainter(rating.clamp(0, 5), color, hollowRest),
+      );
+}
+
+class _StarRowPainter extends CustomPainter {
+  final int n;
+  final Color color;
+  final bool hollow;
+  const _StarRowPainter(this.n, this.color, this.hollow);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.height / 2;
+    final step = r * 2.7;
+    for (var i = 0; i < 5; i++) {
+      final filled = i < n;
+      if (!filled && !hollow) continue;
+      final p = Path();
+      final o = Offset(r + i * step, r);
+      for (var k = 0; k < 10; k++) {
+        final a = -pi / 2 + k * pi / 5;
+        final rr = k.isEven ? r : r * 0.45;
+        final pt = o + Offset(cos(a), sin(a)) * rr;
+        k == 0 ? p.moveTo(pt.dx, pt.dy) : p.lineTo(pt.dx, pt.dy);
+      }
+      p.close();
+      if (filled) {
+        canvas.drawPath(p, Paint()..color = color);
+      } else {
+        canvas.drawPath(
+            p,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.9
+              ..strokeJoin = StrokeJoin.round
+              ..color = color.withValues(alpha: 0.7));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StarRowPainter o) => o.n != n || o.color != color || o.hollow != hollow;
 }
