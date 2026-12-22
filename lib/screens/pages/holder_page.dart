@@ -10,6 +10,7 @@ import '../../widgets/ui/ui.dart';
 import '../avatar_builder_screen.dart';
 import '../cover_editor_screen.dart';
 import 'book_data.dart';
+import '../../data/countries.dart';
 
 /// 01 Titular: photo, origin / issued / first stamp, name, numbers, stamps
 /// per year and the MRZ strip.
@@ -42,7 +43,7 @@ class HolderPage extends StatelessWidget {
     final first = stats.firstTrip;
     final firstLine = first == null
         ? context.tr('book.holder.firstNone')
-        : '${first.city?.trim().isNotEmpty == true ? first.city : first.place} · ${first.date.year}';
+        : '${first.city?.trim().isNotEmpty == true ? first.city : Countries.placeLabel(first)} · ${first.date.year}';
 
     return PaperPage(
       number: pageNumber.toString().padLeft(2, '0'),

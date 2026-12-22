@@ -246,7 +246,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 14, bottom: 6),
-            child: Text('TRAVEL PASSPORT',
+            child: Text('NOT AT HOME',
                 style: AppType.mono(11, color: AppColors.onNightMuted, spacing: 3)),
           ),
           Expanded(
@@ -996,7 +996,7 @@ class _IssuedStamp extends StatelessWidget {
                           style: AppType.mono(9,
                               color: AppColors.stampRed.withValues(alpha: 0.5), spacing: 1.5)))
                   : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text('TRAVEL PASSPORT',
+                      Text('NOT AT HOME',
                           style: AppType.mono(9, color: AppColors.stampRed, spacing: 2)),
                       Text(context.tr('onb.issue.stamp'),
                           style: AppType.display(30, color: AppColors.stampRed, spacing: 0, height: 1.05)),

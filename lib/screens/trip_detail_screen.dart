@@ -23,7 +23,7 @@ class TripDetailScreen extends StatelessWidget {
     final hasCity = t.city != null && t.city!.trim().isNotEmpty;
     final hasNote = t.note != null && t.note!.trim().isNotEmpty;
     final sub = [
-      if (hasCity && t.place.trim().isNotEmpty) t.place,
+      if (hasCity && t.place.trim().isNotEmpty) Countries.placeLabel(t),
       context.fmtDate(t.date, pattern: 'd MMM yyyy'),
     ].join('  ·  ');
 
@@ -101,7 +101,7 @@ class TripDetailScreen extends StatelessWidget {
                                   const SizedBox(width: 10),
                                 ],
                                 Expanded(
-                                  child: Text((hasCity ? t.city! : t.place).toUpperCase(),
+                                  child: Text((hasCity ? t.city! : Countries.placeLabel(t)).toUpperCase(),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: AppType.display(32, color: AppColors.ink, spacing: 0.4)),
@@ -164,7 +164,7 @@ class TripDetailScreen extends StatelessWidget {
               Text(ctx.tr('stamp.detail.deleteTitle').toUpperCase(),
                   style: AppType.display(24, color: AppColors.ink, spacing: 0.6, height: 1.1)),
               const SizedBox(height: 10),
-              Text(ctx.tr('stamp.detail.deleteBody', args: {'place': t.city?.trim().isNotEmpty == true ? t.city! : t.place}),
+              Text(ctx.tr('stamp.detail.deleteBody', args: {'place': t.city?.trim().isNotEmpty == true ? t.city! : Countries.placeLabel(t)}),
                   style: AppType.serif(19, color: AppColors.labelInk, italic: true, height: 1.25)),
               const SizedBox(height: 20),
               Row(children: [

@@ -63,7 +63,7 @@ class _CoverScreenState extends State<CoverScreen>
       CurvedAnimation(parent: under, curve: const Interval(0.0, 0.7)),
     );
     final theme = profile.tableTheme.clamp(0, TableThemes.names.length - 1);
-    final caption = '${TableThemes.names[theme]} · ${profile.year}'
+    final caption = '${context.tr('onb.table.$theme')} · ${profile.year}'
         .toUpperCase();
     final last = stats.lastTrip;
     final routeTo = last == null

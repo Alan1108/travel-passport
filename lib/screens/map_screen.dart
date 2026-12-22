@@ -383,7 +383,7 @@ class _TripRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = stampInkFor(trip);
-    final title = (trip.city != null && trip.city!.trim().isNotEmpty) ? trip.city! : trip.place;
+    final title = (trip.city != null && trip.city!.trim().isNotEmpty) ? trip.city! : Countries.placeLabel(trip);
     final cap = AppType.mono(10, color: AppColors.mutedInk, spacing: 0.8, height: 1);
     Widget dot() => Text('  ·  ', style: cap);
     return Pressable(

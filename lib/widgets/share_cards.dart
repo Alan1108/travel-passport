@@ -393,7 +393,7 @@ class _GlobeCard extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          'TRAVEL PASSPORT',
+          'NOT AT HOME',
           style: _mono(story ? 11 : 10, AppColors.ink, ls: 2),
         ),
         Text(
@@ -637,7 +637,7 @@ class _StampWallCard extends StatelessWidget {
           child: Row(
             children: [
               Text(
-                'TRAVEL PASSPORT',
+                'NOT AT HOME',
                 style: _label(9.5, AppColors.ink, ls: 3.4),
               ),
               const Spacer(),

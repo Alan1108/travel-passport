@@ -3,6 +3,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
 import 'strings.dart';
+import '../models/models.dart';
 
 /// Hand-rolled Spanish + English localization.
 ///
@@ -95,6 +96,7 @@ class _L10nRootState extends State<L10nRoot> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final lang = L10n.resolve(widget.language);
+    Country.displayLanguage = lang;
     return L10nScope(lang: lang, child: Builder(builder: (c) => widget.builder(c, lang)));
   }
 }

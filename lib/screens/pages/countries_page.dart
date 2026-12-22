@@ -17,7 +17,13 @@ class CountriesPage extends StatelessWidget {
     final n = stats.countryCount;
     final shown = list.take(9).toList();
     final rest = list.skip(9).map((e) => e.code).toList();
-    final top = stats.mostVisited;
+    // Only worth a line when one country really stands out.
+    final most = stats.mostVisited;
+    final top = (most != null &&
+            most.count > 1 &&
+            (list.length < 2 || list[1].count < most.count))
+        ? most
+        : null;
     return PaperPage(
       number: pageNumber.toString().padLeft(2, '0'),
       title: context.tr('book.countries.title'),

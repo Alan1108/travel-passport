@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'data/cities.dart';
@@ -18,11 +20,16 @@ import 'widgets/dot_map.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Fonts are bundled in assets/google_fonts/, so text never depends on the
+  // network (no download on first launch, works offline).
+  GoogleFonts.config.allowRuntimeFetching = false;
+  LicenseRegistry.addLicense(_fontLicenses);
   SystemChrome.setPreferredOrientations(DeviceOrientation.values);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
+      statusBarIconBrightness: Brightness.light, // Android: light icons
+      statusBarBrightness: Brightness.dark, // iOS: light text
     ),
   );
   final store = PassportStoreImpl();
@@ -64,6 +71,16 @@ class TravelPassportApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
+        // Night screens: light status bar. Paper screens (add stamp) wrap
+        // themselves in their own dark AnnotatedRegion, which wins while shown.
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light, // Android
+            statusBarBrightness: Brightness.dark, // iOS
+          ),
+          child: child!,
+        ),
         home: const _OnboardingGate(),
       ),
     );
@@ -107,5 +124,20 @@ class _OnboardingGate extends StatelessWidget {
             )
           : const OnboardingScreen(key: ValueKey('onboarding')),
     );
+  }
+}
+
+/// OFL / Apache licences of the bundled fonts, shown in the licence page.
+Stream<LicenseEntry> _fontLicenses() async* {
+  const files = {
+    'Anton': 'OFL-anton.txt',
+    'Archivo Narrow': 'OFL-archivonarrow.txt',
+    'Instrument Serif': 'OFL-instrumentserif.txt',
+    'Share Tech Mono': 'OFL-sharetechmono.txt',
+    'Special Elite': 'LICENSE-specialelite.txt',
+  };
+  for (final e in files.entries) {
+    final text = await rootBundle.loadString('assets/google_fonts/${e.value}');
+    yield LicenseEntryWithLineBreaks([e.key], text);
   }
 }

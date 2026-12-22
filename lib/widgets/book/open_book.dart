@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import '../../theme/tokens.dart';
 import '../paper_sheet.dart' show paintDashed;
 import 'page_curl.dart';
+import '../../l10n/l10n.dart';
 
 /// How a page is being shown, so content can choose to animate.
 enum PageMode {
@@ -1127,7 +1128,7 @@ class _Ticket extends StatelessWidget {
       ],
     ),
     child: Text(
-      'ADMIT ONE  ·  No. 0426',
+      '${context.tr('book.deco.admit')}  ·  No. 0426',
       style: const TextStyle(
         fontSize: 8,
         letterSpacing: 1.4,
@@ -1156,9 +1157,9 @@ class _Tag extends StatelessWidget {
         ),
       ],
     ),
-    child: const Text(
-      'HOLD LUGGAGE',
-      style: TextStyle(
+    child: Text(
+      context.tr('book.deco.luggage'),
+      style: const TextStyle(
         fontSize: 7.5,
         letterSpacing: 1.2,
         fontWeight: FontWeight.w800,

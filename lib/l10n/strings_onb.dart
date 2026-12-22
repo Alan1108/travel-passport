@@ -114,7 +114,7 @@ final Map<String, String> esOnb = {
   'onb.cover.3': 'Negro',
   'onb.cover.4': 'Mostaza',
   'onb.table.0': 'Escritorio nogal',
-  'onb.table.1': 'Night flight',
+  'onb.table.1': 'Vuelo nocturno',
   'onb.table.2': 'Tapete de corte',
   // 5 issue
   'onb.issue.kicker': 'Emisión',

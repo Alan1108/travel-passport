@@ -24,14 +24,37 @@ class Countries {
           m['name'] as String,
           flagFor(m['code'] as String),
           m['continent'] as String?,
+          m['name_es'] as String?,
         ),
-    ]..sort((a, b) => _fold(a.name).compareTo(_fold(b.name)));
+    ];
     _byCode = {for (final c in countries) c.code: c};
     _all = countries;
+    _sortedFor = null;
+    _sortForLanguage();
+  }
+
+  static String? _sortedFor;
+
+  /// Keeps [_all] in alphabetical order of the current display language.
+  static void _sortForLanguage() {
+    final all = _all;
+    if (all == null || _sortedFor == Country.displayLanguage) return;
+    all.sort((a, b) => _fold(a.name).compareTo(_fold(b.name)));
+    _sortedFor = Country.displayLanguage;
+  }
+
+  /// Display name of a trip's place: the country's localised name when the
+  /// trip stores a known country under its English name, else the text as typed.
+  static String placeLabel(Trip t) {
+    final c = t.countryCode == null ? null : _byCode[t.countryCode!.toUpperCase()];
+    if (c == null) return t.place;
+    final p = _fold(t.place.trim());
+    return (p == _fold(c.nameEn) || p == _fold(c.nameEs ?? '')) ? c.name : t.place;
   }
 
   static Future<List<Country>> all() async {
     await ensureLoaded();
+    _sortForLanguage();
     return _all!;
   }
 
@@ -53,6 +76,7 @@ class Countries {
   /// Case/diacritic-insensitive; empty query returns everything.
   /// Returns an empty list if not loaded yet.
   static List<Country> search(String query) {
+    _sortForLanguage();
     final all = _all;
     if (all == null) return const [];
     final q = _fold(query.trim());
@@ -60,9 +84,10 @@ class Countries {
     final starts = <Country>[], contains = <Country>[];
     for (final c in all) {
       final n = _fold(c.name);
-      if (n.startsWith(q) || c.code.toLowerCase() == q) {
+      final en = _fold(c.nameEn);
+      if (n.startsWith(q) || en.startsWith(q) || c.code.toLowerCase() == q) {
         starts.add(c);
-      } else if (n.contains(q)) {
+      } else if (n.contains(q) || en.contains(q)) {
         contains.add(c);
       }
     }

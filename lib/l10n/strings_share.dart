@@ -20,7 +20,7 @@ const Map<String, String> esShare = {
   // cards
   'share.card.title1': 'MI AÑO',
   'share.card.title2': 'EN SELLOS',
-  'share.card.madeWith': 'HECHO CON TRAVEL PASSPORT',
+  'share.card.madeWith': 'HECHO CON NOT AT HOME',
   'share.card.from': 'DESDE {city}',
   'share.stat.countries': 'PAÍSES',
   'share.stat.stamps': 'SELLOS',
@@ -58,7 +58,7 @@ const Map<String, String> enShare = {
   'share.error.share': 'Couldn’t create or share the image. Please try again.',
   'share.card.title1': 'MY YEAR',
   'share.card.title2': 'IN STAMPS',
-  'share.card.madeWith': 'MADE WITH TRAVEL PASSPORT',
+  'share.card.madeWith': 'MADE WITH NOT AT HOME',
   'share.card.from': 'FROM {city}',
   'share.stat.countries': 'COUNTRIES',
   'share.stat.stamps': 'STAMPS',

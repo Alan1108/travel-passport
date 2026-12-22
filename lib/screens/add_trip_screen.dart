@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -70,7 +71,7 @@ class _AddTripScreenState extends State<AddTripScreen> {
       _place.text = ic.name;
     }
     if (e != null) {
-      _place.text = e.place;
+      _place.text = Countries.placeLabel(e);
       _city.text = e.city ?? '';
       _note.text = e.note ?? '';
       _rating = e.rating;
@@ -84,7 +85,13 @@ class _AddTripScreenState extends State<AddTripScreen> {
     Countries.ensureLoaded().then((_) {
       if (!mounted) return;
       if (e?.countryCode != null) {
-        _country = Countries.byCode(e!.countryCode!);
+        final c = Countries.byCode(e!.countryCode!);
+        final label = Countries.placeLabel(e);
+        // Only a place stored under the country's own name stays linked to it.
+        if (c != null && label == c.name) {
+          _country = c;
+          if (_place.text != label) _place.text = label;
+        }
       }
       setState(() {});
     });
@@ -140,7 +147,12 @@ class _AddTripScreenState extends State<AddTripScreen> {
     return Trip(
       id: _id,
       countryCode: _country?.code,
-      place: place.isEmpty ? context.tr('stamp.placeDefault') : place,
+      // Known countries are stored under their English name (shown localised
+      // by Countries.placeLabel). _country is cleared as soon as the text
+      // stops matching its name.
+      place: _country != null
+          ? _country!.nameEn
+          : (place.isEmpty ? context.tr('stamp.placeDefault') : place),
       city: _city.text.trim().isEmpty ? null : _city.text.trim(),
       date: _date,
       rating: _rating,
@@ -263,7 +275,14 @@ class _AddTripScreenState extends State<AddTripScreen> {
       ...kSuggestedTags,
       ..._tags.where((t) => !kSuggestedTags.contains(t)),
     ];
-    return Scaffold(
+    // Light paper screen: dark status bar icons on iOS and Android.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark, // Android
+        statusBarBrightness: Brightness.light, // iOS
+      ),
+      child: Scaffold(
       backgroundColor: AppColors.paperCream,
       resizeToAvoidBottomInset: true,
       body: Stack(
@@ -319,6 +338,7 @@ class _AddTripScreenState extends State<AddTripScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 

@@ -9,6 +9,7 @@ import '../theme/tokens.dart';
 import '../theme/type.dart';
 import 'paper_sheet.dart' show paintDashed;
 import 'ui/app_icons.dart';
+import '../data/countries.dart';
 
 int stampHash(String s) {
   var h = 0x811C9DC5;
@@ -301,9 +302,9 @@ class StampPainter extends CustomPainter {
   TextPainter _mono(String t, double px, {double ls = 0, double? maxW}) =>
       _t(t, AppType.mono(px, color: ink, spacing: ls, height: 1.0), maxW: maxW);
 
-  String get _place => trip.place;
+  String get _place => Countries.placeLabel(trip);
   bool get _hasCity => trip.city != null && trip.city!.trim().isNotEmpty;
-  String get _title => (_hasCity ? trip.city! : trip.place);
+  String get _title => (_hasCity ? trip.city! : _place);
 
   /// Stars filled for the rating, centred on [c].
   void _stars(Canvas canvas, Offset c, double rad, {Color? color, bool left = false}) {

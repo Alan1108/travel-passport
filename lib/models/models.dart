@@ -239,9 +239,18 @@ class PassportProfile {
 /// A country from the bundled list (assets/data/countries.json).
 class Country {
   final String code; // alpha-2
-  final String name;
+  /// English name: what a trip stores in [Trip.place].
+  final String nameEn;
+  /// Spanish name (CLDR), null if unknown.
+  final String? nameEs;
   final String flag; // emoji
   /// Africa, Asia, Europe, North America, South America, Oceania, Antarctica.
   final String? continent;
-  const Country(this.code, this.name, this.flag, [this.continent]);
+  const Country(this.code, this.nameEn, this.flag, [this.continent, this.nameEs]);
+
+  /// Language used by [name] ('en' or 'es'); set by the l10n root.
+  static String displayLanguage = 'en';
+
+  /// Name in the app's current language.
+  String get name => displayLanguage == 'es' ? (nameEs ?? nameEn) : nameEn;
 }

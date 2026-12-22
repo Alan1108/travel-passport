@@ -7,6 +7,7 @@ import '../../widgets/book/open_book.dart';
 import '../../widgets/stamp_widget.dart';
 import '../../widgets/ui/ui.dart';
 import '../trip_detail_screen.dart';
+import '../../data/countries.dart';
 
 /// Where each stamp lands (centre, as a fraction of the scatter area): the
 /// same loose zig-zag as the mock.
@@ -159,7 +160,7 @@ class _LastTrip extends StatelessWidget {
     if (t == null) {
       line = context.tr('book.visa.empty');
     } else {
-      final place = (t.city?.trim().isNotEmpty ?? false) ? t.city!.trim() : t.place;
+      final place = (t.city?.trim().isNotEmpty ?? false) ? t.city!.trim() : Countries.placeLabel(t);
       line = '$place, ${context.fmtDate(t.date, pattern: 'd MMM y')}.';
       tag = t.tags.isEmpty ? null : t.tags.first;
     }
@@ -189,7 +190,7 @@ class _LastTrip extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                 decoration: BoxDecoration(
                     color: AppColors.gold, borderRadius: BorderRadius.circular(3)),
-                child: Text('#${tag.toLowerCase()}',
+                child: Text(tagLabel(context, tag),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.mono(10, spacing: 1)),
